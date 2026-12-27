@@ -1,0 +1,475 @@
+{
+  "run_id": "3c6db7523a4c47b595715f012940a02c",
+  "schema_version": "1.0.0",
+  "status": "completed",
+  "started_at_utc": "2026-12-27T17:20:17.374443+00:00",
+  "finished_at_utc": "2026-12-27T17:21:59.033176+00:00",
+  "all_reconciled": true,
+  "totals": {
+    "source_rows_total": 1891032,
+    "accepted_rows_total": 1875143,
+    "rejected_rows_total": 14640,
+    "duplicate_rows_removed": 1249,
+    "corrected_rows_total": 8570
+  },
+  "tables": {
+    "patients": {
+      "source_rows": 3539,
+      "accepted_rows": 3539,
+      "rejected_rows": 0,
+      "duplicate_rows_removed": 0,
+      "corrected_rows": 0,
+      "reconciled": true,
+      "missing_optional_fields": {
+        "DEATHDATE": 2000,
+        "MARITAL": 292
+      },
+      "audit_reason_counts": []
+    },
+    "conditions": {
+      "source_rows": 35874,
+      "accepted_rows": 35874,
+      "rejected_rows": 0,
+      "duplicate_rows_removed": 0,
+      "corrected_rows": 0,
+      "reconciled": true,
+      "missing_optional_fields": {
+        "STOP": 22007
+      },
+      "audit_reason_counts": []
+    },
+    "medications": {
+      "source_rows": 371210,
+      "accepted_rows": 371210,
+      "rejected_rows": 0,
+      "duplicate_rows_removed": 0,
+      "corrected_rows": 70,
+      "reconciled": true,
+      "missing_optional_fields": {
+        "REASONCODE": 83270,
+        "REASONDESCRIPTION": 83270,
+        "STOP": 11819
+      },
+      "audit_reason_counts": [
+        {
+          "disposition": "corrected",
+          "reason_code": "STOP_BEFORE_START",
+          "count": 70
+        }
+      ]
+    },
+    "observations": {
+      "source_rows": 1480409,
+      "accepted_rows": 1464520,
+      "rejected_rows": 14640,
+      "duplicate_rows_removed": 1249,
+      "corrected_rows": 8500,
+      "reconciled": true,
+      "missing_optional_fields": {
+        "UNITS": 51831
+      },
+      "audit_reason_counts": [
+        {
+          "disposition": "corrected",
+          "reason_code": "UNIT_CONVERTED",
+          "count": 40
+        },
+        {
+          "disposition": "corrected",
+          "reason_code": "UNIT_SENTINEL_NULL",
+          "count": 1539
+        },
+        {
+          "disposition": "duplicate_removed",
+          "reason_code": "EXACT_DUPLICATE_ROW",
+          "count": 1249
+        },
+        {
+          "disposition": "quarantined",
+          "reason_code": "INCOMPATIBLE_UNIT_EGFR_ML_MIN",
+          "count": 14640
+        },
+        {
+          "disposition": "redacted",
+          "reason_code": "NON_ALLOWLISTED_TEXT_VALUE",
+          "count": 8460
+        }
+      ]
+    }
+  },
+  "medication_normalization": {
+    "total_rows": 371210,
+    "mapped_rows": 368475,
+    "ingredient_match_rows": 0,
+    "unmapped_rows": 2735,
+    "row_coverage_pct": 99.26,
+    "distinct_mapped_codes": 135,
+    "distinct_unmapped_codes": 26,
+    "code_coverage_pct": 83.85,
+    "metformin_rows": 28065,
+    "metformin_combination_rows": 0,
+    "metformin_codes": [
+      {
+        "code": "860975",
+        "description": "24 HR Metformin hydrochloride 500 MG Extended Release Oral Tablet",
+        "row_count": 28065
+      }
+    ],
+    "unmapped_codes": [
+      {
+        "code": "1043400",
+        "description": "Acetaminophen 21.7 MG/ML / Dextromethorphan Hydrobromide 1 MG/ML / doxylamine succinate 0.417 MG/ML Oral Solution",
+        "row_count": 421
+      },
+      {
+        "code": "1362805",
+        "description": "Calcium Carbonate 1250 MG / Cholecalciferol 1000 UNT / Vitamin K 0.4 MG Chewable Tablet",
+        "row_count": 382
+      },
+      {
+        "code": "2001499",
+        "description": "Vitamin B 12 5 MG/ML Injectable Solution",
+        "row_count": 226
+      },
+      {
+        "code": "757594",
+        "description": "Jolivette 28 Day Pack",
+        "row_count": 203
+      },
+      {
+        "code": "748962",
+        "description": "Camila 28 Day Pack",
+        "row_count": 154
+      },
+      {
+        "code": "978950",
+        "description": "Natazia 28 Day Pack",
+        "row_count": 137
+      },
+      {
+        "code": "198031",
+        "description": "24hr nicotine transdermal patch",
+        "row_count": 133
+      },
+      {
+        "code": "748856",
+        "description": "Yaz 28 Day Pack",
+        "row_count": 130
+      },
+      {
+        "code": "748879",
+        "description": "Levora 0.15/30 28 Day Pack",
+        "row_count": 128
+      },
+      {
+        "code": "749762",
+        "description": "Seasonique 91 Day Pack",
+        "row_count": 123
+      },
+      {
+        "code": "751905",
+        "description": "Trinessa 28 Day Pack",
+        "row_count": 122
+      },
+      {
+        "code": "831533",
+        "description": "Errin 28 Day Pack",
+        "row_count": 120
+      },
+      {
+        "code": "807283",
+        "description": "Mirena 52 MG Intrauterine System",
+        "row_count": 109
+      },
+      {
+        "code": "235389",
+        "description": "Mestranol / Norethynodrel [Enovid]",
+        "row_count": 78
+      },
+      {
+        "code": "1367439",
+        "description": "NuvaRing 0.12/0.015 MG per 24HR 21 Day Vaginal Ring",
+        "row_count": 77
+      },
+      {
+        "code": "1534809",
+        "description": "168 HR Ethinyl Estradiol 0.00146 MG/HR / norelgestromin 0.00625 MG/HR Transdermal System",
+        "row_count": 43
+      },
+      {
+        "code": "1856546",
+        "description": "Kyleena 19.5 MG Intrauterine System",
+        "row_count": 30
+      },
+      {
+        "code": "749882",
+        "description": "Norinyl 1+50 28 Day Pack",
+        "row_count": 27
+      },
+      {
+        "code": "749785",
+        "description": "Ortho Tri-Cyclen 28 Day Pack",
+        "row_count": 26
+      },
+      {
+        "code": "1605257",
+        "description": "Liletta 52 MG Intrauterine System",
+        "row_count": 26
+      },
+      {
+        "code": "1946840",
+        "description": "Verzenio 100 MG Oral Tablet",
+        "row_count": 12
+      },
+      {
+        "code": "1659263",
+        "description": "1 ML heparin sodium  porcine 5000 UNT/ML Injection",
+        "row_count": 10
+      },
+      {
+        "code": "2119714",
+        "description": "5 ML hyaluronidase-oysk 2000 UNT/ML / trastuzumab 120 MG/ML Injection",
+        "row_count": 9
+      },
+      {
+        "code": "1359133",
+        "description": "Estrostep Fe 28 Day Pack",
+        "row_count": 7
+      },
+      {
+        "code": "205532",
+        "description": "Pulmozyme (Dornase Alfa)",
+        "row_count": 1
+      },
+      {
+        "code": "198767",
+        "description": "Pancreatin 600 MG Oral Tablet",
+        "row_count": 1
+      }
+    ]
+  },
+  "laboratory_normalization": {
+    "unit_conversions": [
+      {
+        "code": "1742-6",
+        "from_unit": "[iU]/L",
+        "to_unit": "U/L",
+        "row_count": 10
+      },
+      {
+        "code": "1920-8",
+        "from_unit": "[iU]/L",
+        "to_unit": "U/L",
+        "row_count": 10
+      },
+      {
+        "code": "10834-0",
+        "from_unit": "g/dL",
+        "to_unit": "g/L",
+        "row_count": 10
+      },
+      {
+        "code": "6768-6",
+        "from_unit": "[iU]/L",
+        "to_unit": "U/L",
+        "row_count": 10
+      }
+    ],
+    "total_unit_conversions": 40,
+    "quarantined_units": [
+      {
+        "code": "33914-3",
+        "unit": "mL/min",
+        "reason_code": "INCOMPATIBLE_UNIT_EGFR_ML_MIN",
+        "row_count": 14640
+      }
+    ],
+    "total_quarantined_units": 14640,
+    "sentinel_null_units": [
+      {
+        "code": "69453-9",
+        "row_count": 1539
+      }
+    ],
+    "total_sentinel_null_units": 1539,
+    "redacted_text_observations": [
+      {
+        "code": "29303009",
+        "row_count": 2144
+      },
+      {
+        "code": "75325-1",
+        "row_count": 1938
+      },
+      {
+        "code": "69453-9",
+        "row_count": 1539
+      },
+      {
+        "code": "32465-7",
+        "row_count": 1493
+      },
+      {
+        "code": "46288-7",
+        "row_count": 316
+      },
+      {
+        "code": "76690-7",
+        "row_count": 204
+      },
+      {
+        "code": "55277-8",
+        "row_count": 204
+      },
+      {
+        "code": "28245-9",
+        "row_count": 204
+      },
+      {
+        "code": "71802-3",
+        "row_count": 204
+      },
+      {
+        "code": "63513-6",
+        "row_count": 204
+      },
+      {
+        "code": "80271-0",
+        "row_count": 10
+      }
+    ],
+    "total_redacted_text_observations": 8460,
+    "multi_unit_codes_observed_in_input": [
+      {
+        "code": "10834-0",
+        "units": [
+          {
+            "unit": "g/L",
+            "row_count": 12773
+          },
+          {
+            "unit": "g/dL",
+            "row_count": 10
+          }
+        ]
+      },
+      {
+        "code": "1742-6",
+        "units": [
+          {
+            "unit": "U/L",
+            "row_count": 14574
+          },
+          {
+            "unit": "[iU]/L",
+            "row_count": 10
+          }
+        ]
+      },
+      {
+        "code": "1920-8",
+        "units": [
+          {
+            "unit": "U/L",
+            "row_count": 14574
+          },
+          {
+            "unit": "[iU]/L",
+            "row_count": 10
+          }
+        ]
+      },
+      {
+        "code": "33914-3",
+        "units": [
+          {
+            "unit": "mL/min/{1.73_m2}",
+            "row_count": 17164
+          },
+          {
+            "unit": "mL/min",
+            "row_count": 14640
+          }
+        ]
+      },
+      {
+        "code": "6768-6",
+        "units": [
+          {
+            "unit": "U/L",
+            "row_count": 14574
+          },
+          {
+            "unit": "[iU]/L",
+            "row_count": 10
+          }
+        ]
+      }
+    ],
+    "hba1c_below_typical_range_flagged_count": 9908,
+    "hba1c_above_typical_range_flagged_count": 0
+  },
+  "integrity": {
+    "foreign_key_violations": 0,
+    "integrity_check": "ok",
+    "integrity_ok": true
+  },
+  "privacy": {
+    "pseudonym_key_source": "generated_local_key_file",
+    "pseudonymization_note": "HMAC-SHA256 pseudonymization is NOT equivalent to complete anonymization. Restricted local warehouse retains birth_date for exact age calculations; never expose individual records or pseudonyms in public outputs.",
+    "direct_identifier_columns_present": [],
+    "raw_patient_uuids_found_in_warehouse": 0,
+    "excluded_source_fields": {
+      "patients": [
+        "Id (pseudonymized)",
+        "SSN",
+        "DRIVERS",
+        "PASSPORT",
+        "PREFIX",
+        "FIRST",
+        "LAST",
+        "SUFFIX",
+        "MAIDEN",
+        "BIRTHPLACE",
+        "ADDRESS",
+        "CITY",
+        "STATE",
+        "COUNTY",
+        "ZIP",
+        "LAT",
+        "LON",
+        "HEALTHCARE_EXPENSES",
+        "HEALTHCARE_COVERAGE"
+      ],
+      "conditions": [
+        "PATIENT (pseudonymized)",
+        "ENCOUNTER"
+      ],
+      "medications": [
+        "PATIENT (pseudonymized)",
+        "PAYER",
+        "ENCOUNTER",
+        "BASE_COST",
+        "PAYER_COVERAGE",
+        "TOTALCOST"
+      ],
+      "observations": [
+        "PATIENT (pseudonymized)",
+        "ENCOUNTER"
+      ]
+    }
+  },
+  "performance": {
+    "elapsed_seconds": 101.658,
+    "per_table_seconds": {
+      "patients": 0.062,
+      "conditions": 0.291,
+      "medications": 8.219,
+      "observations": 65.063
+    },
+    "peak_rss_mb": 166.18,
+    "current_rss_mb": 101.37,
+    "db_size_bytes": 861691904,
+    "db_size_mb": 821.77
+  }
+}

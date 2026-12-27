@@ -1,0 +1,13 @@
+# CohortIQ — Python 3.11 + SQLite standard-library stack
+#
+# Phase 0 (profiling), Phase 1 (ETL & SQLite warehouse), Phase 2 (clinical
+# research query engine), and all unittest tests require ZERO third-party
+# runtime packages.
+#
+# Optional packages for future API/UI phases (deferred; not currently installed):
+# fastapi>=0.115.0
+# uvicorn>=0.32.0
+# pydantic>=2.9.0
+# httpx>=0.27.0
+# streamlit>=1.40.0
+# plotly>=5.24.0

@@ -1,0 +1,146 @@
+# CohortIQ — AI Engineering Log
+
+## Phase 0: Project Initialization and Data Exploration (2026-12-27)
+
+### Work Performed
+1. **Workspace & Environment Inspection**
+   - Confirmed existing `.git` repo (`main` branch, initial commit `2a482ac`), `.gitignore`, `.venv` (Python `3.11.5`, 64-bit AMD64 Windows, `pip 23.2.1`, `setuptools 65.5.0`), and all four raw CSV files in `data/raw/` (~325.14 MB total).
+   - Verified no third-party packages are currently installed in `.venv`. Global Python `3.11.5` does not have `duckdb` or `pytest`.
+2. **Project Scaffolding & Privacy Hardening**
+   - Extended `.gitignore` to exclude SQLite/DB files, build/coverage artifacts, keys/certs, and temporary files while preserving exclusions for `data/`, `*.csv`, `*.parquet`, `*.duckdb*`, `.venv/`, `.env*`, and `reports/private/`.
+   - Created modular Python package under `src/cohortiq/` (`config.py`, `profiler.py`, `profiler_stdlib.py`, plus placeholders for `etl/`, `warehouse/`, `api/`, `dashboard/`), `scripts/profile_data.py`, `pyproject.toml`, `requirements.txt`, `README.md`, and `tests/test_profiler.py`.
+3. **Incremental Dependency Installation Attempt**
+   - Full `requirements.txt` installation failed initially because `duckdb<2.0.0,>=1.1.0` could not be resolved before network timeouts.
+   - Switched to incremental Phase 0 installation (`duckdb` and `pytest` only). PyPI resolved `duckdb-2.0.1-cp311-cp311-win_amd64.whl` (16.1 MB) and `pytest-9.2.0`, but the download timed out after 12m41s at `3.8/16.1 MB` (`8.3 kB/s`, `ReadTimeoutError`).
+   - Avoided repeated downloads per hackathon deadline constraints; implemented a streaming Python standard-library + SQLite temp-disk fallback engine (`profiler_stdlib.py`) that enforces identical privacy rules while keeping DuckDB as the default primary engine once installed.
+4. **Full Dataset Profiling (Privacy-Safe)**
+   - Executed `scripts/profile_data.py --data-dir data/raw --output-dir reports` across all four CSVs (1,891,032 total rows).
+   - Runtime: `95.27 s`; Peak RSS: `122.9 MB` (well within 8 GB RAM budget).
+   - Outputs written: `reports/data_profile.json` and `reports/data_profile.md` (both passed the automated UUID-leak guard).
+5. **Bug Fixes Encountered During Phase 0**
+   - Fixed Windows 64-bit `ctypes` handle truncation (`0xc0000008`) in `_get_process_memory_mb()` by declaring explicit `restype`/`argtypes` for `GetCurrentProcess` and `GetProcessMemoryInfo`.
+   - Set DuckDB session `TimeZone = 'UTC'` in the DuckDB engine path to prevent host timezone (`IST`, UTC+05:30) from shifting calendar dates.
+   - Fixed `KeyError: 'other_count'` → `'other_format_count'` in `profiler_stdlib.py` when encountering invalid/non-ISO dates (caught by the synthetic smoke test; did not affect the real dataset run, where all dates were valid ISO formats) and ensured SQLite temp connections close cleanly via `finally`.
+
+### Key Findings (Aggregate Only — Zero PII Exposed)
+- **Row counts:** Exact match on all 4 files (`patients`: 3,539; `conditions`: 35,874; `medications`: 371,210; `observations`: 1,480,409). Zero ragged rows.
+- **Duplicates:** `observations.csv` has **1,249 exact duplicate rows** (1,249 groups); other three tables have 0.
+- **Schema notes:** `conditions.csv` has no `SYSTEM` column; `observations.csv` has no `CATEGORY` column.
+- **Patient IDs & integrity:** `patients.Id` is a 100% unique UUID PK (3,539). Zero missing or orphan `PATIENT` references in all three clinical tables.
+- **Direct PII / quasi-identifiers in `patients.csv`:** `Id`, `SSN` (3,532 distinct — 7 collisions), `DRIVERS`, `PASSPORT`, `PREFIX`, `FIRST`, `LAST`, `SUFFIX`, `MAIDEN`, `BIRTHDATE`, `DEATHDATE`, `ADDRESS`, `CITY`, `STATE` (single value), `COUNTY`, `ZIP` (1,660 missing, inferred as `BIGINT` — leading-zero risk!), `LAT`, `LON`.
+- **Dates/timezones:** Zero invalid dates across all tables. `medications` (START/STOP) and `observations` (DATE) are 100% non-midnight UTC `Z` timestamps (except 2 midnight rows in `medications.START`); local timezone conversion on IST (`UTC+05:30`) would corrupt calendar-day comparisons.
+- **Chronology:** `medications.csv` contains **70 rows with `STOP < START`**.
+- **Sentinel missing string:** `observations.UNITS` has **1,539 literal `'null'` strings** in addition to 51,831 blank values.
+- **Metformin:** Single RxNorm code `860975` (`24 HR Metformin hydrochloride 500 MG Extended Release Oral Tablet`), 28,065 rows, 215 distinct patients, 0 missing `START`, 215 missing `STOP`, 0 combination products.
+- **Diabetes:** Target SNOMED `44054006` is present (`382` rows, `382` distinct patients) with description `"Diabetes"` (does NOT contain `"type 2"`). Twelve other diabetes/prediabetes/hyperglycemia/complication codes are also present.
+- **HbA1c:** Single code/description/unit/type group: `4548-4`, `"Hemoglobin A1c/Hemoglobin.total in Blood"`, `%`, `numeric`, 31,234 rows, 1,786 distinct patients, 0 missing/non-numeric values, all formatted `9.9`, range `2.3`–`9.6%` (`median 5.4%`, `168` rows equal to exactly `5.7`).
+- **Multi-unit lab codes (5 total):** `33914-3` (`mL/min/{1.73_m2}` vs `mL/min`), `6768-6` (`U/L` vs `[iU]/L`), `1742-6` (`U/L` vs `[iU]/L`), `1920-8` (`U/L` vs `[iU]/L`), and **`10834-0` Globulin (`g/L` vs `g/dL` — 10× scale difference!)**.
+- **Code/description drift:** 21 observation codes have >1 description string (155 codes vs 167 descriptions).
+
+### Decisions Requiring Human Verification Before Phase 1
+1. **Dependency installation:** Confirm when a faster network is available to install `duckdb` (2.0.1 or pinned 1.x) and `pytest` into `.venv` before building the DuckDB ETL warehouse. Also confirm whether to stay on `duckdb>=1.1.0` (allows 2.x) or pin `<2.0.0`.
+2. **Duplicate observation handling:** Confirm whether the 1,249 exact duplicate rows in `observations.csv` should be deduplicated in the curated silver/gold table while keeping raw counts & row lineage in an audit table (recommended).
+3. **`medications.csv` `STOP < START` (70 rows):** Confirm whether to preserve these rows with a data-quality flag (`is_invalid_interval = TRUE`) rather than dropping them (recommended). Note: confirm none affect the earliest metformin `START` date or clearly document handling.
+4. **HbA1c low values (`2.3`–`2.4%`):** Confirm retaining all `4548-4` numeric values as-is in the warehouse (no silent clipping/dropping), adding a `clinical_range_flag` if helpful.
+5. **De-identification strategy:** Confirm pseudonymization approach for `patients.Id` (e.g., keyed HMAC-SHA256 surrogate `patient_key` with secret salt from `.env`, dropping direct PII columns `SSN`, `DRIVERS`, `PASSPORT`, `FIRST`, `LAST`, `MAIDEN`, `PREFIX`, `SUFFIX`, `ADDRESS`, `LAT`, `LON` from analytics views, preserving `ZIP` as `VARCHAR` / 3-digit prefix or dropping if restricted).
+6. **Unit standardization scope:** Confirm converting `10834-0` Globulin `g/dL` → `g/L` (×10) and normalizing `[iU]/L` → `U/L`, while flagging `33914-3` (`mL/min/{1.73_m2}` vs `mL/min`) without assuming unverified BSA conversion.
+7. **Diabetes code rule confirmation:** Confirm strict adherence to SNOMED `44054006` for the mandatory research question (do NOT include complication codes like `368581000119106` or `127013003` unless a separate sensitivity analysis is requested).
+8. **Git policy for `reports/data_profile.*`:** Confirm whether the privacy-safe aggregate reports in `reports/` should be committed to Git (currently allowed by `.gitignore`, while `reports/private/` is excluded).
+
+### Status
+Phase 0 approved with architectural shift to Python 3.11 + SQLite standard library.
+
+---
+
+## Phase 1: Core ETL, Normalization and Privacy Engine (2026-12-27)
+
+### Human-Approved Architectural Decisions
+1. **Stack simplification:** Standardized on **Python 3.11 + stdlib `sqlite3`** (no third-party packages required) after repeated PyPI download timeouts (`8.3 kB/s`) for DuckDB/Pytest. Preserved the existing Phase 0 profiler functionality without building a second ETL engine.
+2. **Duplicate handling:** Deduplicate exact source-row duplicates in `observations.csv` via a temporary disk-backed BLAKE2b-256 SQLite index (`1,249` removed, audited row-by-row without raw IDs/rows).
+3. **Medication chronology:** Preserve valid `START` dates when `STOP < START` (`70` rows), normalize `STOP` to `NULL`, flag `was_stop_corrected = 1`, and audit.
+4. **HbA1c preservation:** Retain all valid low HbA1c values (`2.3–2.4%`, `9,908` rows `< 4.0%`) unclipped with `clinical_range_flag = 'below_typical_clinical_range'`.
+5. **Lab units:** Normalize `[iU]/L -> U/L` (`6768-6`, `1742-6`, `1920-8`), convert Globulin `10834-0` `g/dL -> g/L` using exact `Decimal('10')`, quarantine incompatible eGFR `33914-3` `mL/min` (`14,640` rows), normalize literal `'null'` unit sentinels to SQL `NULL` (`1,539` rows).
+6. **Pseudonymization & allowlists:** Keyed HMAC-SHA256 pseudonyms with domain separation (`COHORTIQ_HMAC_KEY` env or auto-generated ignored `data/secrets/cohortiq_hmac.key`), explicit warehouse allowlists excluding direct identifiers/geography/encounter/payer/financial fields, and `birth_date` retained only inside the restricted local warehouse. Explicitly documented that pseudonymization is not complete anonymization.
+7. **Text observation privacy:** Allowlisted 27 standardized clinical categorical LOINC codes; redacted non-allowlisted / sensitive free-text values (`8,460` rows across 11 codes including Cause of Death, ECG free text, Symptoms, HIV status, Sexual orientation, Abuse status, Housing status) to `NULL` with audit events.
+
+### Work Performed
+- Implemented `src/cohortiq/warehouse/schema.py` and `src/cohortiq/warehouse/database.py` (6 normalized tables, FK enforcement, indexes built post-load, `integrity_check`, `foreign_key_check`, atomic temp-to-target `os.replace()` publish).
+- Implemented `src/cohortiq/etl/privacy.py`, `validation.py`, `normalization.py`, `audit.py`, `ingestion.py`, `pipeline.py`, and `scripts/run_pipeline.py`.
+- Inspected the full local medication vocabulary (161 RxNorm codes / 164 description pairs) and mapped 135 verified codes (`99.26%` row coverage, `83.85%` code coverage), leaving 26 brand-only/multi-ingredient entries explicitly unmapped and audited rather than guessed.
+- Replaced `pytest` import in `tests/test_profiler.py` with stdlib `unittest` and added `tests/test_ingestion.py`, `tests/test_normalization.py`, `tests/test_privacy.py`, and `tests/test_pipeline.py` (18 tests total).
+- Executed full `unittest` suite (`18/18` passed in `0.450 s`) before running the full pipeline on `data/raw/`.
+- Executed full ETL pipeline (`1,891,032` source rows = `1,875,143` accepted + `14,640` rejected/quarantined + `1,249` duplicates; `8,570` corrected subset rows; `101.66 s`; `166.18 MB` peak RSS; `821.77 MB` SQLite DB).
+
+### Actual AI Mistakes / Issues Caught & Fixed
+1. **Windows 64-bit `ctypes` handle bug (Phase 0):** Initial `_get_process_memory_mb()` lacked `restype`/`argtypes`, causing `OSError 0xc0000008`. Fixed with explicit `ctypes.wintypes.HANDLE` declarations.
+2. **Stdlib profiler `KeyError: 'other_count'` (Phase 0):** Caught by synthetic smoke test; fixed to `'other_format_count'` and added `finally`-guarded SQLite connection closing.
+3. **`test_profiler.py` left importing `pytest` (Phase 1):** First `unittest discover` run failed on `test_profiler.py` importing `pytest`; converted to stdlib `unittest` so all 18 tests run with zero external dependencies.
+4. **Corrected-row overlap note (Phase 1):** In `observations`, `1,539` Cause of Death (`69453-9`) rows received *both* `UNIT_SENTINEL_NULL` and `NON_ALLOWLISTED_TEXT_VALUE` redaction events (`40 + 1,539 + 8,460 = 10,039` events across `8,500` unique accepted rows). Both reconciliation and event counts are exact.
+
+### Remaining Limitations & Decisions Pending Review
+- **Database file size (`821.77 MB`):** Driven by repeating the 67-char `pt_<64-hex>` pseudonym string across 1.87M rows plus four composite indexes on `observations` (and single-file `DELETE` journal). Fast to query and portable, though an internal integer `patient_id` surrogate or 128-bit pseudonym would reduce disk size if needed later.
+- **26 unmapped medication codes (`2,735` rows, `0.74%`):** Brand-only contraceptive packs and complex multi-ingredient formulations left unmapped intentionally to avoid guessing.
+- **14,640 quarantined eGFR (`mL/min`) rows:** Excluded from analytical `observations` pending human decision if BSA-based conversion is ever authorized.
+- **No date shifting yet:** Intentionally deferred per Phase 1 instructions.
+- **No research query engine, API, or frontend yet:** Stopped after Phase 1 awaiting human review.
+
+---
+
+## Phase 2: Clinical Research Query Engine (2026-12-27)
+
+### Work Performed
+1. **Research package (`src/cohortiq/research/`):**
+   - `models.py` — `CohortQuerySpec` dataclass with strict validation, allowlisted operators (`>`, `>=`, `<`, `<=`, `=`), temporal relations (`after`, `before`, `any`), medication requirement for age/temporal filters, and explicit rejection of individual-targeting/raw-SQL keys.
+   - `privacy_guard.py` — Centralized `k >= 10` cohort threshold guard returning an identical generic suppressed response (`status='suppressed'`, `count=None`) for counts `0..9`, plus UUID/SSN/pseudonym/secret-key/field-label output guards and generic DB error masking.
+   - `query_builder.py` — Parameterized SQLite SQL compiler using CTEs, `EXISTS` (zero row multiplication), normalized `is_metformin = 1`, exact calendar-aware age arithmetic (March 1 leap-day policy), and safe textual cohort explanations (no unsafe funnel subtraction counts).
+   - `cohort.py` — Read-only SQLite execution (`mode=ro`) with sanitized error handling and `EXPLAIN QUERY PLAN` support.
+   - `presets.py` — Five reusable presets (`mandatory`, `type2_diabetes`, `metformin_patients`, `hba1c_gt_6_5`, `adult_metformin_hba1c_before`) executed through the exact same generic engine.
+   - `independent_verify.py` — Fully isolated streaming raw-CSV verifier (does not import `cohort.py`, `query_builder.py`, `normalization.py`, or `validation.py`).
+2. **CLI (`scripts/run_research.py`):** Supports `--list-presets`, `--preset`, `--query-json`, `--explain-plan`, `--verify-independent`, and `--output-json`.
+3. **Tests:** Added `tests/test_research.py`, `tests/test_query_builder.py`, and `tests/test_privacy_guard.py`. All **32/32 tests pass** (`0.833 s`).
+4. **Full execution & verification against `data/processed/cohortiq.db`:**
+   - Mandatory research question: **`66`** distinct patients (`81.08 ms` with `--explain-plan` run; `143.56 ms` inside verification run).
+   - Independent raw-CSV verifier: **`66`** distinct patients (`7,642.86 ms`), **`eligible_sets_agree = true`** (`only_in_primary_count = 0`, `only_in_independent_count = 0`).
+   - Saved aggregate verification report: `reports/research_verification.json`.
+   - Additional presets: `type2_diabetes = 382` (`8.45 ms`), `metformin_patients = 215` (`13.41 ms`), `hba1c_gt_6_5 = 84` (`236.38 ms`), `adult_metformin_hba1c_before = 10` (`15.05 ms`).
+   - `EXPLAIN QUERY PLAN` confirmed zero unnecessary full-table scans (`idx_medications_metformin`, `idx_conditions_code`, `sqlite_autoindex_patients_1`, `idx_observations_patient_code_date`, `idx_observations_code`).
+
+### Actual AI Mistakes, Corrections & Rejected Suggestions
+1. **Test assertion mistake in `test_before_preset_includes_pre_treatment_patient`:** First run of the 32-test suite had 1 failure because the test erroneously asserted `PT-EXACT-18` (whose HbA1c was *after* `first_med_date`: `2018-04-01 > 2018-03-10`) should appear in the `before` preset. Fixed the test expectation to assert `keys == {PT-BEFORE-ONLY}` and `PT-EXACT-18` not present; all 32 tests passed on re-run.
+2. **Rejected unsafe cohort funnel:** Declined to emit intermediate funnel counts (which could expose small suppressed subsets via subtraction across stages) in favor of textual cohort explanations.
+
+### Privacy Limitations & Differencing Risk Documentation
+- **Threshold suppression (`k >= 10`) is NOT complete anonymity.** Repeated overlapping queries (e.g., issuing two queries differing by one narrow predicate) can allow **differencing attacks** that infer suppressed counts by subtraction.
+- **Recommended future mitigations:** Query-history auditing & rate limiting, complementary suppression across related cells/presets, minimum cohort-overlap (query-set-size) enforcement, and differential privacy / per-researcher privacy budgets.
+- **Warehouse-level residual risks:** `patients.birth_date` remains in the restricted local SQLite warehouse (never exposed by the query engine or reports) solely for exact calendar-age calculation; HMAC-SHA256 pseudonymization is not full anonymization.
+- **No HTTP API or dashboard yet:** Stopped after Phase 2 awaiting review.
+
+---
+
+## Phase 2.1: Codebase Cleanup and Technical Debt Resolution (2026-12-27)
+
+### Root Cause of the 13 IDE Diagnostics
+All 13 diagnostics in `src/cohortiq/profiler.py` originated from the obsolete DuckDB profiling branch after standardizing on Python 3.11 + SQLite:
+- 2 missing-module imports (`import duckdb` inside `_create_connection` and `profile_datasets`).
+- 11 unresolved `duckdb.DuckDBPyConnection` parameter type annotations on internal DuckDB SQL helpers.
+
+### Cleanup Decisions & Files Modified
+- **`src/cohortiq/profiler.py`:** Removed all ~1,000 lines of obsolete DuckDB code, `--engine`/`--memory-limit`/`--threads` CLI flags, and `duckdb` imports/annotations; consolidated cleanly around the working streaming stdlib + SQLite engine (`profiler_stdlib.py`) while keeping `_get_process_memory_mb()`, `UUID_PATTERN`, `profile_datasets()`, `render_markdown_report()`, `save_report()`, and `main()`.
+- **`src/cohortiq/profiler_stdlib.py`:** Removed unused `DatasetSpec` import, stale DuckDB docstring/comment wording, and `"duckdb_version": None` metadata field.
+- **`src/cohortiq/config.py`:** Updated `DEFAULT_WAREHOUSE_PATH` from `data/warehouse/cohortiq.duckdb` to `data/processed/cohortiq.db` and removed unused `DUCKDB_MEMORY_LIMIT` and `DUCKDB_THREADS`.
+- **`src/cohortiq/etl/__init__.py` & `src/cohortiq/warehouse/__init__.py`:** Updated stale package docstrings.
+- **`src/cohortiq/etl/ingestion.py`:** Removed unused helper `_pad_or_flag_malformed`.
+- **`tests/test_ingestion.py`:** Removed unused `import sqlite3`.
+- **`tests/test_profiler.py`:** Removed obsolete `memory_limit`/`threads` kwargs and `"duckdb_version"` fixture field.
+- **`pyproject.toml`:** Removed obsolete `[tool.pytest.ini_options]`.
+- **`requirements.txt`:** Removed obsolete `# duckdb>=1.1.0` and `# pytest>=8.3.0` lines.
+- **`README.md`:** Updated profiler module description and Phase 2.1 architecture note.
+- **Preserved intentionally:** Historical DuckDB decisions remain recorded in `AI_LOG.md`, and defensive ignore patterns (`*.duckdb`, `*.duckdb.wal`, `.pytest_cache/`) remain in `.gitignore`.
+
+### Technical Debt Remaining (Low-Risk, Out of Scope for 2.1)
+- Minor `if True:` indentation wrapper in `src/cohortiq/profiler_stdlib.py` inside `_run_stdlib_loop` (harmless; left untouched to avoid unnecessary re-indentation churn).
+- `src/cohortiq/etl/pipeline.py` still imports private helper `_get_process_memory_mb` from `cohortiq.profiler` (works cleanly; could move to a shared utility module later if desired).
+- `data/processed/cohortiq.db` size (`821.77 MB`) and future API/UI phases remain deferred.
+
+
+

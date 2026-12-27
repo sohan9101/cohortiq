@@ -1,0 +1,21 @@
+{
+  "verification": "mandatory_research_question",
+  "privacy_threshold": 10,
+  "primary_sql": {
+    "status": "released",
+    "count": 66,
+    "message": null,
+    "elapsed_ms": 143.56
+  },
+  "independent_raw_csv": {
+    "status": "released",
+    "count": 66,
+    "message": null,
+    "elapsed_ms": 7642.86
+  },
+  "agreement": {
+    "eligible_sets_agree": true,
+    "only_in_primary_count": 0,
+    "only_in_independent_count": 0
+  }
+}

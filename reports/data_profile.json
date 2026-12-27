@@ -1,0 +1,1670 @@
+{
+  "metadata": {
+    "generated_at_utc": "2026-12-27T15:28:05.001477+00:00",
+    "data_directory": "data/raw",
+    "engine": "stdlib_streaming",
+    "duckdb_version": null,
+    "python_version": "3.11.5",
+    "memory_limit": "streaming_low_mem",
+    "threads": 1,
+    "sqlite_version": "3.42.0"
+  },
+  "missing_files": [],
+  "datasets": {
+    "patients": {
+      "filename": "patients.csv",
+      "status": "OK",
+      "file_size_bytes": 1036632,
+      "file_size_mb": 0.99,
+      "expected_rows": 3539,
+      "actual_rows": 3539,
+      "row_count_diff": 0,
+      "row_count_matches_expected": true,
+      "column_count": 25,
+      "columns": [
+        "Id",
+        "BIRTHDATE",
+        "DEATHDATE",
+        "SSN",
+        "DRIVERS",
+        "PASSPORT",
+        "PREFIX",
+        "FIRST",
+        "LAST",
+        "SUFFIX",
+        "MAIDEN",
+        "MARITAL",
+        "RACE",
+        "ETHNICITY",
+        "GENDER",
+        "BIRTHPLACE",
+        "ADDRESS",
+        "CITY",
+        "STATE",
+        "COUNTY",
+        "ZIP",
+        "LAT",
+        "LON",
+        "HEALTHCARE_EXPENSES",
+        "HEALTHCARE_COVERAGE"
+      ],
+      "ragged_short_rows": 0,
+      "ragged_long_rows": 0,
+      "inferred_schema": {
+        "sample_size": 3539,
+        "columns": [
+          {
+            "name": "Id",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "BIRTHDATE",
+            "inferred_type": "DATE"
+          },
+          {
+            "name": "DEATHDATE",
+            "inferred_type": "DATE"
+          },
+          {
+            "name": "SSN",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "DRIVERS",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "PASSPORT",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "PREFIX",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "FIRST",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "LAST",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "SUFFIX",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "MAIDEN",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "MARITAL",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "RACE",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "ETHNICITY",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "GENDER",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "BIRTHPLACE",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "ADDRESS",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "CITY",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "STATE",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "COUNTY",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "ZIP",
+            "inferred_type": "BIGINT"
+          },
+          {
+            "name": "LAT",
+            "inferred_type": "DOUBLE"
+          },
+          {
+            "name": "LON",
+            "inferred_type": "DOUBLE"
+          },
+          {
+            "name": "HEALTHCARE_EXPENSES",
+            "inferred_type": "DOUBLE"
+          },
+          {
+            "name": "HEALTHCARE_COVERAGE",
+            "inferred_type": "DOUBLE"
+          }
+        ]
+      },
+      "column_quality": [
+        {
+          "column": "Id",
+          "sensitive": true,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 3539
+        },
+        {
+          "column": "BIRTHDATE",
+          "sensitive": true,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 1947
+        },
+        {
+          "column": "DEATHDATE",
+          "sensitive": true,
+          "null_or_empty_count": 2000,
+          "whitespace_only_count": 0,
+          "missing_count": 2000,
+          "missing_pct": 56.5131,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 1474
+        },
+        {
+          "column": "SSN",
+          "sensitive": true,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 3532
+        },
+        {
+          "column": "DRIVERS",
+          "sensitive": true,
+          "null_or_empty_count": 55,
+          "whitespace_only_count": 0,
+          "missing_count": 55,
+          "missing_pct": 1.5541,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 3424
+        },
+        {
+          "column": "PASSPORT",
+          "sensitive": true,
+          "null_or_empty_count": 104,
+          "whitespace_only_count": 0,
+          "missing_count": 104,
+          "missing_pct": 2.9387,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 3435
+        },
+        {
+          "column": "PREFIX",
+          "sensitive": true,
+          "null_or_empty_count": 60,
+          "whitespace_only_count": 0,
+          "missing_count": 60,
+          "missing_pct": 1.6954,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 3
+        },
+        {
+          "column": "FIRST",
+          "sensitive": true,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 2212
+        },
+        {
+          "column": "LAST",
+          "sensitive": true,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 629
+        },
+        {
+          "column": "SUFFIX",
+          "sensitive": true,
+          "null_or_empty_count": 3477,
+          "whitespace_only_count": 0,
+          "missing_count": 3477,
+          "missing_pct": 98.2481,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 3
+        },
+        {
+          "column": "MAIDEN",
+          "sensitive": true,
+          "null_or_empty_count": 2424,
+          "whitespace_only_count": 0,
+          "missing_count": 2424,
+          "missing_pct": 68.4939,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 491
+        },
+        {
+          "column": "MARITAL",
+          "sensitive": false,
+          "null_or_empty_count": 292,
+          "whitespace_only_count": 0,
+          "missing_count": 292,
+          "missing_pct": 8.2509,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 2
+        },
+        {
+          "column": "RACE",
+          "sensitive": false,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 5
+        },
+        {
+          "column": "ETHNICITY",
+          "sensitive": false,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 2
+        },
+        {
+          "column": "GENDER",
+          "sensitive": false,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 2
+        },
+        {
+          "column": "BIRTHPLACE",
+          "sensitive": false,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 424
+        },
+        {
+          "column": "ADDRESS",
+          "sensitive": true,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 3539
+        },
+        {
+          "column": "CITY",
+          "sensitive": false,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 322
+        },
+        {
+          "column": "STATE",
+          "sensitive": false,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 1
+        },
+        {
+          "column": "COUNTY",
+          "sensitive": false,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 14
+        },
+        {
+          "column": "ZIP",
+          "sensitive": true,
+          "null_or_empty_count": 1660,
+          "whitespace_only_count": 0,
+          "missing_count": 1660,
+          "missing_pct": 46.9059,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 270
+        },
+        {
+          "column": "LAT",
+          "sensitive": true,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 3539
+        },
+        {
+          "column": "LON",
+          "sensitive": true,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 3539
+        },
+        {
+          "column": "HEALTHCARE_EXPENSES",
+          "sensitive": false,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 3539
+        },
+        {
+          "column": "HEALTHCARE_COVERAGE",
+          "sensitive": false,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 3386
+        }
+      ],
+      "duplicates": {
+        "extra_duplicate_rows": 0,
+        "duplicated_distinct_groups": 0
+      },
+      "date_profiles": {
+        "BIRTHDATE": {
+          "non_missing_count": 3539,
+          "iso_date_count": 3539,
+          "iso_datetime_utc_z_count": 0,
+          "iso_datetime_offset_count": 0,
+          "iso_datetime_naive_count": 0,
+          "other_format_count": 0,
+          "invalid_date_count": 0,
+          "non_midnight_utc_z_count": 0,
+          "future_date_count": 0,
+          "min_year": 1911,
+          "max_year": 2003,
+          "format_masks": [
+            {
+              "mask": "9999-99-99",
+              "count": 3539
+            }
+          ]
+        },
+        "DEATHDATE": {
+          "non_missing_count": 1539,
+          "iso_date_count": 1539,
+          "iso_datetime_utc_z_count": 0,
+          "iso_datetime_offset_count": 0,
+          "iso_datetime_naive_count": 0,
+          "other_format_count": 0,
+          "invalid_date_count": 0,
+          "non_midnight_utc_z_count": 0,
+          "future_date_count": 0,
+          "min_year": 1916,
+          "max_year": 2021,
+          "format_masks": [
+            {
+              "mask": "9999-99-99",
+              "count": 1539
+            }
+          ]
+        }
+      },
+      "patient_identifier_check": {
+        "present": true,
+        "column": "Id",
+        "total_rows": 3539,
+        "missing_id_count": 0,
+        "distinct_trimmed_id_count": 3539,
+        "duplicate_id_value_count": 0,
+        "extra_rows_with_duplicate_id": 0,
+        "padded_id_count": 0,
+        "uuid_format_count": 3539,
+        "non_uuid_format_count": 0,
+        "is_unique_primary_key": true
+      },
+      "demographics_summary": {
+        "GENDER": [
+          {
+            "value": "M",
+            "count": 1978
+          },
+          {
+            "value": "F",
+            "count": 1561
+          }
+        ],
+        "RACE": [
+          {
+            "value": "white",
+            "count": 2978
+          },
+          {
+            "value": "black",
+            "count": 316
+          },
+          {
+            "value": "asian",
+            "count": 233
+          },
+          {
+            "value": "native",
+            "count": 9
+          },
+          {
+            "value": "other",
+            "count": 3
+          }
+        ],
+        "ETHNICITY": [
+          {
+            "value": "nonhispanic",
+            "count": 3202
+          },
+          {
+            "value": "hispanic",
+            "count": 337
+          }
+        ],
+        "MARITAL": [
+          {
+            "value": "M",
+            "count": 2604
+          },
+          {
+            "value": "S",
+            "count": 643
+          },
+          {
+            "value": "<NULL/BLANK>",
+            "count": 292
+          }
+        ],
+        "patients_with_deathdate_count": 1539
+      },
+      "elapsed_seconds": 0.474,
+      "memory_after_mb": {
+        "current_rss_mb": 27.46,
+        "peak_rss_mb": 27.46
+      }
+    },
+    "conditions": {
+      "filename": "conditions.csv",
+      "status": "OK",
+      "file_size_bytes": 4516389,
+      "file_size_mb": 4.31,
+      "expected_rows": 35874,
+      "actual_rows": 35874,
+      "row_count_diff": 0,
+      "row_count_matches_expected": true,
+      "column_count": 6,
+      "columns": [
+        "START",
+        "STOP",
+        "PATIENT",
+        "ENCOUNTER",
+        "CODE",
+        "DESCRIPTION"
+      ],
+      "ragged_short_rows": 0,
+      "ragged_long_rows": 0,
+      "inferred_schema": {
+        "sample_size": 35874,
+        "columns": [
+          {
+            "name": "START",
+            "inferred_type": "DATE"
+          },
+          {
+            "name": "STOP",
+            "inferred_type": "DATE"
+          },
+          {
+            "name": "PATIENT",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "ENCOUNTER",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "CODE",
+            "inferred_type": "BIGINT"
+          },
+          {
+            "name": "DESCRIPTION",
+            "inferred_type": "VARCHAR"
+          }
+        ]
+      },
+      "column_quality": [
+        {
+          "column": "START",
+          "sensitive": false,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 17396
+        },
+        {
+          "column": "STOP",
+          "sensitive": false,
+          "null_or_empty_count": 22007,
+          "whitespace_only_count": 0,
+          "missing_count": 22007,
+          "missing_pct": 61.3453,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 7770
+        },
+        {
+          "column": "PATIENT",
+          "sensitive": true,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 3535
+        },
+        {
+          "column": "ENCOUNTER",
+          "sensitive": false,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 31091
+        },
+        {
+          "column": "CODE",
+          "sensitive": false,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 152
+        },
+        {
+          "column": "DESCRIPTION",
+          "sensitive": false,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 152
+        }
+      ],
+      "duplicates": {
+        "extra_duplicate_rows": 0,
+        "duplicated_distinct_groups": 0
+      },
+      "date_profiles": {
+        "START": {
+          "non_missing_count": 35874,
+          "iso_date_count": 35874,
+          "iso_datetime_utc_z_count": 0,
+          "iso_datetime_offset_count": 0,
+          "iso_datetime_naive_count": 0,
+          "other_format_count": 0,
+          "invalid_date_count": 0,
+          "non_midnight_utc_z_count": 0,
+          "future_date_count": 0,
+          "min_year": 1912,
+          "max_year": 2021,
+          "format_masks": [
+            {
+              "mask": "9999-99-99",
+              "count": 35874
+            }
+          ]
+        },
+        "STOP": {
+          "non_missing_count": 13867,
+          "iso_date_count": 13867,
+          "iso_datetime_utc_z_count": 0,
+          "iso_datetime_offset_count": 0,
+          "iso_datetime_naive_count": 0,
+          "other_format_count": 0,
+          "invalid_date_count": 0,
+          "non_midnight_utc_z_count": 0,
+          "future_date_count": 0,
+          "min_year": 1912,
+          "max_year": 2021,
+          "format_masks": [
+            {
+              "mask": "9999-99-99",
+              "count": 13867
+            }
+          ]
+        },
+        "_chronology": {
+          "stop_before_start_calendar_date_count": 0,
+          "stop_before_start_timestamp_count": 0
+        }
+      },
+      "elapsed_seconds": 1.287,
+      "memory_after_mb": {
+        "current_rss_mb": 34.99,
+        "peak_rss_mb": 38.05
+      }
+    },
+    "medications": {
+      "filename": "medications.csv",
+      "status": "OK",
+      "file_size_bytes": 91120742,
+      "file_size_mb": 86.9,
+      "expected_rows": 371210,
+      "actual_rows": 371210,
+      "row_count_diff": 0,
+      "row_count_matches_expected": true,
+      "column_count": 13,
+      "columns": [
+        "START",
+        "STOP",
+        "PATIENT",
+        "PAYER",
+        "ENCOUNTER",
+        "CODE",
+        "DESCRIPTION",
+        "BASE_COST",
+        "PAYER_COVERAGE",
+        "DISPENSES",
+        "TOTALCOST",
+        "REASONCODE",
+        "REASONDESCRIPTION"
+      ],
+      "ragged_short_rows": 0,
+      "ragged_long_rows": 0,
+      "inferred_schema": {
+        "sample_size": 371210,
+        "columns": [
+          {
+            "name": "START",
+            "inferred_type": "TIMESTAMPTZ"
+          },
+          {
+            "name": "STOP",
+            "inferred_type": "TIMESTAMPTZ"
+          },
+          {
+            "name": "PATIENT",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "PAYER",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "ENCOUNTER",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "CODE",
+            "inferred_type": "BIGINT"
+          },
+          {
+            "name": "DESCRIPTION",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "BASE_COST",
+            "inferred_type": "DOUBLE"
+          },
+          {
+            "name": "PAYER_COVERAGE",
+            "inferred_type": "DOUBLE"
+          },
+          {
+            "name": "DISPENSES",
+            "inferred_type": "BIGINT"
+          },
+          {
+            "name": "TOTALCOST",
+            "inferred_type": "DOUBLE"
+          },
+          {
+            "name": "REASONCODE",
+            "inferred_type": "BIGINT"
+          },
+          {
+            "name": "REASONDESCRIPTION",
+            "inferred_type": "VARCHAR"
+          }
+        ]
+      },
+      "column_quality": [
+        {
+          "column": "START",
+          "sensitive": false,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 162803
+        },
+        {
+          "column": "STOP",
+          "sensitive": false,
+          "null_or_empty_count": 11819,
+          "whitespace_only_count": 0,
+          "missing_count": 11819,
+          "missing_pct": 3.1839,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 156384
+        },
+        {
+          "column": "PATIENT",
+          "sensitive": true,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 3447
+        },
+        {
+          "column": "PAYER",
+          "sensitive": false,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 10
+        },
+        {
+          "column": "ENCOUNTER",
+          "sensitive": false,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 176936
+        },
+        {
+          "column": "CODE",
+          "sensitive": false,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 161
+        },
+        {
+          "column": "DESCRIPTION",
+          "sensitive": false,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 164
+        },
+        {
+          "column": "BASE_COST",
+          "sensitive": false,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 65554
+        },
+        {
+          "column": "PAYER_COVERAGE",
+          "sensitive": false,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 48007
+        },
+        {
+          "column": "DISPENSES",
+          "sensitive": false,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 987
+        },
+        {
+          "column": "TOTALCOST",
+          "sensitive": false,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 92501
+        },
+        {
+          "column": "REASONCODE",
+          "sensitive": false,
+          "null_or_empty_count": 83270,
+          "whitespace_only_count": 0,
+          "missing_count": 83270,
+          "missing_pct": 22.432,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 40
+        },
+        {
+          "column": "REASONDESCRIPTION",
+          "sensitive": false,
+          "null_or_empty_count": 83270,
+          "whitespace_only_count": 0,
+          "missing_count": 83270,
+          "missing_pct": 22.432,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 40
+        }
+      ],
+      "duplicates": {
+        "extra_duplicate_rows": 0,
+        "duplicated_distinct_groups": 0
+      },
+      "date_profiles": {
+        "START": {
+          "non_missing_count": 371210,
+          "iso_date_count": 0,
+          "iso_datetime_utc_z_count": 371210,
+          "iso_datetime_offset_count": 0,
+          "iso_datetime_naive_count": 0,
+          "other_format_count": 0,
+          "invalid_date_count": 0,
+          "non_midnight_utc_z_count": 371208,
+          "future_date_count": 0,
+          "min_year": 1912,
+          "max_year": 2021,
+          "format_masks": [
+            {
+              "mask": "9999-99-99A99:99:99A",
+              "count": 371210
+            }
+          ]
+        },
+        "STOP": {
+          "non_missing_count": 359391,
+          "iso_date_count": 0,
+          "iso_datetime_utc_z_count": 359391,
+          "iso_datetime_offset_count": 0,
+          "iso_datetime_naive_count": 0,
+          "other_format_count": 0,
+          "invalid_date_count": 0,
+          "non_midnight_utc_z_count": 359391,
+          "future_date_count": 0,
+          "min_year": 1912,
+          "max_year": 2021,
+          "format_masks": [
+            {
+              "mask": "9999-99-99A99:99:99A",
+              "count": 359391
+            }
+          ]
+        },
+        "_chronology": {
+          "stop_before_start_calendar_date_count": 70,
+          "stop_before_start_timestamp_count": 70
+        }
+      },
+      "elapsed_seconds": 26.759,
+      "memory_after_mb": {
+        "current_rss_mb": 98.82,
+        "peak_rss_mb": 122.9
+      }
+    },
+    "observations": {
+      "filename": "observations.csv",
+      "status": "OK",
+      "file_size_bytes": 244260089,
+      "file_size_mb": 232.94,
+      "expected_rows": 1480409,
+      "actual_rows": 1480409,
+      "row_count_diff": 0,
+      "row_count_matches_expected": true,
+      "column_count": 8,
+      "columns": [
+        "DATE",
+        "PATIENT",
+        "ENCOUNTER",
+        "CODE",
+        "DESCRIPTION",
+        "VALUE",
+        "UNITS",
+        "TYPE"
+      ],
+      "ragged_short_rows": 0,
+      "ragged_long_rows": 0,
+      "inferred_schema": {
+        "sample_size": 1480409,
+        "columns": [
+          {
+            "name": "DATE",
+            "inferred_type": "TIMESTAMPTZ"
+          },
+          {
+            "name": "PATIENT",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "ENCOUNTER",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "CODE",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "DESCRIPTION",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "VALUE",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "UNITS",
+            "inferred_type": "VARCHAR"
+          },
+          {
+            "name": "TYPE",
+            "inferred_type": "VARCHAR"
+          }
+        ]
+      },
+      "column_quality": [
+        {
+          "column": "DATE",
+          "sensitive": false,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 123879
+        },
+        {
+          "column": "PATIENT",
+          "sensitive": true,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 3539
+        },
+        {
+          "column": "ENCOUNTER",
+          "sensitive": false,
+          "null_or_empty_count": 69531,
+          "whitespace_only_count": 0,
+          "missing_count": 69531,
+          "missing_pct": 4.6967,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 100812
+        },
+        {
+          "column": "CODE",
+          "sensitive": false,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 155
+        },
+        {
+          "column": "DESCRIPTION",
+          "sensitive": false,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 167
+        },
+        {
+          "column": "VALUE",
+          "sensitive": false,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 9097
+        },
+        {
+          "column": "UNITS",
+          "sensitive": false,
+          "null_or_empty_count": 51831,
+          "whitespace_only_count": 0,
+          "missing_count": 51831,
+          "missing_pct": 3.5011,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 1539,
+          "distinct_non_null_count": 39
+        },
+        {
+          "column": "TYPE",
+          "sensitive": false,
+          "null_or_empty_count": 0,
+          "whitespace_only_count": 0,
+          "missing_count": 0,
+          "missing_pct": 0.0,
+          "leading_or_trailing_ws_count": 0,
+          "sentinel_string_count": 0,
+          "distinct_non_null_count": 2
+        }
+      ],
+      "duplicates": {
+        "extra_duplicate_rows": 1249,
+        "duplicated_distinct_groups": 1249
+      },
+      "date_profiles": {
+        "DATE": {
+          "non_missing_count": 1480409,
+          "iso_date_count": 0,
+          "iso_datetime_utc_z_count": 1480409,
+          "iso_datetime_offset_count": 0,
+          "iso_datetime_naive_count": 0,
+          "other_format_count": 0,
+          "invalid_date_count": 0,
+          "non_midnight_utc_z_count": 1480409,
+          "future_date_count": 0,
+          "min_year": 1911,
+          "max_year": 2021,
+          "format_masks": [
+            {
+              "mask": "9999-99-99A99:99:99A",
+              "count": 1480409
+            }
+          ]
+        }
+      },
+      "elapsed_seconds": 66.735,
+      "memory_after_mb": {
+        "current_rss_mb": 80.32,
+        "peak_rss_mb": 122.9
+      }
+    }
+  },
+  "referential_integrity": {
+    "conditions": {
+      "checked": true,
+      "fk_column": "PATIENT",
+      "pk_column": "Id",
+      "total_rows": 35874,
+      "missing_fk_rows": 0,
+      "matched_rows": 35874,
+      "orphan_rows": 0,
+      "orphan_case_insensitive_matches": 0,
+      "distinct_fk_patients": 3535,
+      "distinct_orphan_patients": 0
+    },
+    "medications": {
+      "checked": true,
+      "fk_column": "PATIENT",
+      "pk_column": "Id",
+      "total_rows": 371210,
+      "missing_fk_rows": 0,
+      "matched_rows": 371210,
+      "orphan_rows": 0,
+      "orphan_case_insensitive_matches": 0,
+      "distinct_fk_patients": 3447,
+      "distinct_orphan_patients": 0
+    },
+    "observations": {
+      "checked": true,
+      "fk_column": "PATIENT",
+      "pk_column": "Id",
+      "total_rows": 1480409,
+      "missing_fk_rows": 0,
+      "matched_rows": 1480409,
+      "orphan_rows": 0,
+      "orphan_case_insensitive_matches": 0,
+      "distinct_fk_patients": 3539,
+      "distinct_orphan_patients": 0
+    }
+  },
+  "clinical_findings": {
+    "diabetes_conditions": {
+      "checked": true,
+      "target_snomed_code": "44054006",
+      "target_code_present": true,
+      "target_code_row_count": 382,
+      "target_code_distinct_patients": 382,
+      "system_distribution": [],
+      "code_format_distribution": [
+        {
+          "pattern": "DIGITS_ONLY",
+          "row_count": 35874
+        }
+      ],
+      "diabetes_related_codes": [
+        {
+          "system": "<NO_SYSTEM_COL>",
+          "code": "15777000",
+          "description": "Prediabetes",
+          "row_count": 1516,
+          "distinct_patients": 1516,
+          "missing_start_count": 0,
+          "missing_stop_count": 1516
+        },
+        {
+          "system": "<NO_SYSTEM_COL>",
+          "code": "44054006",
+          "description": "Diabetes",
+          "row_count": 382,
+          "distinct_patients": 382,
+          "missing_start_count": 0,
+          "missing_stop_count": 382
+        },
+        {
+          "system": "<NO_SYSTEM_COL>",
+          "code": "127013003",
+          "description": "Diabetic renal disease (disorder)",
+          "row_count": 234,
+          "distinct_patients": 234,
+          "missing_start_count": 0,
+          "missing_stop_count": 234
+        },
+        {
+          "system": "<NO_SYSTEM_COL>",
+          "code": "80394007",
+          "description": "Hyperglycemia (disorder)",
+          "row_count": 203,
+          "distinct_patients": 203,
+          "missing_start_count": 0,
+          "missing_stop_count": 203
+        },
+        {
+          "system": "<NO_SYSTEM_COL>",
+          "code": "368581000119106",
+          "description": "Neuropathy due to type 2 diabetes mellitus (disorder)",
+          "row_count": 139,
+          "distinct_patients": 139,
+          "missing_start_count": 0,
+          "missing_stop_count": 139
+        },
+        {
+          "system": "<NO_SYSTEM_COL>",
+          "code": "422034002",
+          "description": "Diabetic retinopathy associated with type II diabetes mellitus (disorder)",
+          "row_count": 111,
+          "distinct_patients": 111,
+          "missing_start_count": 0,
+          "missing_stop_count": 111
+        },
+        {
+          "system": "<NO_SYSTEM_COL>",
+          "code": "1551000119108",
+          "description": "Nonproliferative diabetic retinopathy due to type 2 diabetes mellitus (disorder)",
+          "row_count": 66,
+          "distinct_patients": 66,
+          "missing_start_count": 0,
+          "missing_stop_count": 66
+        },
+        {
+          "system": "<NO_SYSTEM_COL>",
+          "code": "90781000119102",
+          "description": "Microalbuminuria due to type 2 diabetes mellitus (disorder)",
+          "row_count": 35,
+          "distinct_patients": 35,
+          "missing_start_count": 0,
+          "missing_stop_count": 35
+        },
+        {
+          "system": "<NO_SYSTEM_COL>",
+          "code": "97331000119101",
+          "description": "Macular edema and retinopathy due to type 2 diabetes mellitus (disorder)",
+          "row_count": 32,
+          "distinct_patients": 32,
+          "missing_start_count": 0,
+          "missing_stop_count": 32
+        },
+        {
+          "system": "<NO_SYSTEM_COL>",
+          "code": "1501000119109",
+          "description": "Proliferative diabetic retinopathy due to type II diabetes mellitus (disorder)",
+          "row_count": 25,
+          "distinct_patients": 25,
+          "missing_start_count": 0,
+          "missing_stop_count": 25
+        },
+        {
+          "system": "<NO_SYSTEM_COL>",
+          "code": "157141000119108",
+          "description": "Proteinuria due to type 2 diabetes mellitus (disorder)",
+          "row_count": 1,
+          "distinct_patients": 1,
+          "missing_start_count": 0,
+          "missing_stop_count": 1
+        },
+        {
+          "system": "<NO_SYSTEM_COL>",
+          "code": "427089005",
+          "description": "Diabetes from Cystic Fibrosis",
+          "row_count": 1,
+          "distinct_patients": 1,
+          "missing_start_count": 0,
+          "missing_stop_count": 1
+        },
+        {
+          "system": "<NO_SYSTEM_COL>",
+          "code": "60951000119105",
+          "description": "Blindness due to type 2 diabetes mellitus (disorder)",
+          "row_count": 1,
+          "distinct_patients": 1,
+          "missing_start_count": 0,
+          "missing_stop_count": 1
+        }
+      ],
+      "elapsed_seconds": 1.287
+    },
+    "metformin": {
+      "checked": true,
+      "total_metformin_rows": 28065,
+      "total_distinct_metformin_patients": 215,
+      "combination_product_row_count": 0,
+      "distinct_code_description_pairs": 1,
+      "codes_with_multiple_descriptions_in_table": 0,
+      "code_format_distribution": [
+        {
+          "pattern": "DIGITS_ONLY",
+          "row_count": 371210
+        }
+      ],
+      "metformin_code_descriptions": [
+        {
+          "code": "860975",
+          "description": "24 HR Metformin hydrochloride 500 MG Extended Release Oral Tablet",
+          "row_count": 28065,
+          "distinct_patients": 215,
+          "missing_start_count": 0,
+          "missing_stop_count": 215,
+          "is_combination_product": false
+        }
+      ],
+      "brand_only_without_metformin_keyword": [],
+      "elapsed_seconds": 26.759
+    },
+    "observations_and_hba1c": {
+      "checked": true,
+      "target_loinc_code": "4548-4",
+      "distinct_observation_codes": 155,
+      "codes_with_multiple_descriptions": 21,
+      "type_distribution": [
+        {
+          "type": "numeric",
+          "row_count": 1372101
+        },
+        {
+          "type": "text",
+          "row_count": 108308
+        }
+      ],
+      "category_distribution": [],
+      "value_quality_checks": {
+        "numeric_type_missing_units_count": 0,
+        "numeric_type_non_numeric_value_count": 0,
+        "text_type_numeric_value_count": 0
+      },
+      "hba1c_unit_whitespace_check": {
+        "padded_units_count": 0,
+        "missing_units_count": 0
+      },
+      "hba1c_groups": [
+        {
+          "code": "4548-4",
+          "description": "Hemoglobin A1c/Hemoglobin.total in Blood",
+          "units_raw": "%",
+          "type": "numeric",
+          "row_count": 31234,
+          "distinct_patients": 1786,
+          "missing_value_count": 0,
+          "numeric_value_count": 31234,
+          "non_numeric_value_count": 0,
+          "min_numeric": 2.3,
+          "p05_numeric": 2.4,
+          "median_numeric": 5.4,
+          "p95_numeric": 6.4,
+          "max_numeric": 9.6,
+          "negative_value_count": 0,
+          "above_20_value_count": 0,
+          "exact_5_7_count": 168
+        }
+      ],
+      "hba1c_value_format_masks": [
+        {
+          "mask": "9.9",
+          "row_count": 31234
+        }
+      ],
+      "codes_with_multiple_units_count": 5,
+      "codes_with_multiple_units": [
+        {
+          "code": "33914-3",
+          "descriptions": [
+            "Estimated Glomerular Filtration Rate",
+            "Glomerular filtration rate/1.73 sq M.predicted"
+          ],
+          "unit_count": 2,
+          "units": [
+            {
+              "unit_raw": "mL/min/{1.73_m2}",
+              "row_count": 17164
+            },
+            {
+              "unit_raw": "mL/min",
+              "row_count": 14640
+            }
+          ]
+        },
+        {
+          "code": "6768-6",
+          "descriptions": [
+            "Alkaline Phosphatase",
+            "Alkaline phosphatase [Enzymatic activity/volume] in Serum or Plasma"
+          ],
+          "unit_count": 2,
+          "units": [
+            {
+              "unit_raw": "U/L",
+              "row_count": 14574
+            },
+            {
+              "unit_raw": "[iU]/L",
+              "row_count": 10
+            }
+          ]
+        },
+        {
+          "code": "1742-6",
+          "descriptions": [
+            "ALT (Elevated)",
+            "Alanine aminotransferase [Enzymatic activity/volume] in Serum or Plasma"
+          ],
+          "unit_count": 2,
+          "units": [
+            {
+              "unit_raw": "U/L",
+              "row_count": 14574
+            },
+            {
+              "unit_raw": "[iU]/L",
+              "row_count": 10
+            }
+          ]
+        },
+        {
+          "code": "1920-8",
+          "descriptions": [
+            "AST (Elevated)",
+            "Aspartate aminotransferase [Enzymatic activity/volume] in Serum or Plasma"
+          ],
+          "unit_count": 2,
+          "units": [
+            {
+              "unit_raw": "U/L",
+              "row_count": 14574
+            },
+            {
+              "unit_raw": "[iU]/L",
+              "row_count": 10
+            }
+          ]
+        },
+        {
+          "code": "10834-0",
+          "descriptions": [
+            "Globulin",
+            "Globulin [Mass/volume] in Serum by calculation"
+          ],
+          "unit_count": 2,
+          "units": [
+            {
+              "unit_raw": "g/L",
+              "row_count": 12773
+            },
+            {
+              "unit_raw": "g/dL",
+              "row_count": 10
+            }
+          ]
+        }
+      ],
+      "unit_casing_or_whitespace_variants": [],
+      "top_units": [
+        {
+          "unit_raw": "mg/dL",
+          "row_count": 356301
+        },
+        {
+          "unit_raw": "mmol/L",
+          "row_count": 181562
+        },
+        {
+          "unit_raw": "mm[Hg]",
+          "row_count": 108878
+        },
+        {
+          "unit_raw": "{score}",
+          "row_count": 98191
+        },
+        {
+          "unit_raw": "/min",
+          "row_count": 92850
+        },
+        {
+          "unit_raw": "kg",
+          "row_count": 70730
+        },
+        {
+          "unit_raw": "{nominal}",
+          "row_count": 59891
+        },
+        {
+          "unit_raw": "%",
+          "row_count": 54048
+        },
+        {
+          "unit_raw": "g/dL",
+          "row_count": 52176
+        },
+        {
+          "unit_raw": "<NULL/BLANK>",
+          "row_count": 51831
+        },
+        {
+          "unit_raw": "cm",
+          "row_count": 46947
+        },
+        {
+          "unit_raw": "a",
+          "row_count": 46354
+        },
+        {
+          "unit_raw": "kg/m2",
+          "row_count": 46076
+        },
+        {
+          "unit_raw": "U/L",
+          "row_count": 43722
+        },
+        {
+          "unit_raw": "fL",
+          "row_count": 40547
+        },
+        {
+          "unit_raw": "10*3/uL",
+          "row_count": 22970
+        },
+        {
+          "unit_raw": "mg/g",
+          "row_count": 17164
+        },
+        {
+          "unit_raw": "mL/min/{1.73_m2}",
+          "row_count": 17164
+        },
+        {
+          "unit_raw": "mL/min",
+          "row_count": 14640
+        },
+        {
+          "unit_raw": "g/L",
+          "row_count": 12773
+        },
+        {
+          "unit_raw": "10*6/uL",
+          "row_count": 11495
+        },
+        {
+          "unit_raw": "pg",
+          "row_count": 11485
+        },
+        {
+          "unit_raw": "pH",
+          "row_count": 4733
+        },
+        {
+          "unit_raw": "pg/mL",
+          "row_count": 3602
+        },
+        {
+          "unit_raw": "ug/dL",
+          "row_count": 3602
+        },
+        {
+          "unit_raw": "Cel",
+          "row_count": 2582
+        },
+        {
+          "unit_raw": "ng/mL",
+          "row_count": 1870
+        },
+        {
+          "unit_raw": "ug/L",
+          "row_count": 1801
+        },
+        {
+          "unit_raw": "null",
+          "row_count": 1539
+        },
+        {
+          "unit_raw": "kU/L",
+          "row_count": 1380
+        }
+      ],
+      "elapsed_seconds": 66.735
+    }
+  },
+  "performance": {
+    "total_elapsed_seconds": 95.272,
+    "process_memory_final_mb": {
+      "current_rss_mb": 80.64,
+      "peak_rss_mb": 122.9
+    }
+  }
+}
