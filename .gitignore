@@ -1,0 +1,33 @@
+# Virtual environment
+.venv/
+venv/
+
+# Clinical datasets and generated data
+data/
+*.csv
+*.parquet
+*.duckdb
+*.duckdb.wal
+*.db
+
+# Python cache
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Generated artifacts
+logs/
+artifacts/
+reports/private/
+
+# IDE and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
