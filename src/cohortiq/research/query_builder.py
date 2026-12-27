@@ -170,21 +170,72 @@ def build_eligible_patients_sql(spec: CohortQuerySpec) -> tuple[str, tuple[Any, 
     return sql, tuple(params)
 
 
+APPROVED_DIAGNOSIS_LABELS: dict[str, str] = {
+    "44054006": "type 2 diabetes (SNOMED 44054006)",
+    "15777000": "prediabetes (SNOMED 15777000)",
+    "127013003": "diabetic renal disease (SNOMED 127013003)",
+    "80394007": "hyperglycemia (SNOMED 80394007)",
+}
+
+APPROVED_MEDICATION_CODE_LABELS: dict[str, str] = {
+    "860975": "metformin (RxNorm 860975)",
+    "314076": "lisinopril (RxNorm 314076)",
+}
+
+APPROVED_INGREDIENT_LABELS: dict[str, str] = {
+    "metformin": "normalized metformin exposure (is_metformin = 1, including validated combination products)",
+    "lisinopril": "normalized generic ingredient 'lisinopril'",
+    "simvastatin": "normalized generic ingredient 'simvastatin'",
+    "amlodipine": "normalized generic ingredient 'amlodipine'",
+    "hydrochlorothiazide": "normalized generic ingredient 'hydrochlorothiazide'",
+}
+
+APPROVED_LAB_LABELS: dict[str, str] = {
+    "4548-4": "HbA1c (LOINC 4548-4)",
+    "33914-3": "eGFR (LOINC 33914-3)",
+    "10834-0": "globulin (LOINC 10834-0)",
+    "6768-6": "alkaline phosphatase (LOINC 6768-6)",
+    "1742-6": "ALT (LOINC 1742-6)",
+    "1920-8": "AST (LOINC 1920-8)",
+}
+
+APPROVED_UNIT_LABELS: frozenset[str] = frozenset(
+    {"%", "g/L", "U/L", "mL/min/{1.73_m2}", "mg/dL", "mmol/L"}
+)
+
+
 def build_cohort_explanation(spec: CohortQuerySpec) -> dict[str, Any]:
-    """Produce a safe textual explanation of all criteria applied by the query."""
+    """Produce a safe textual explanation using approved terminology labels only.
+
+    Unrecognized user-supplied codes, ingredients, or units are described generically
+    so arbitrary identifying strings can never be echoed in explanations.
+    """
     parts: list[str] = []
-    if spec.diagnosis_code:
-        parts.append(f"diagnosis code '{spec.diagnosis_code}' on any date")
-    if spec.medication_ingredient == "metformin" and not spec.medication_code:
-        parts.append("normalized metformin exposure (is_metformin = 1, including validated combination products)")
-    elif spec.medication_code and spec.medication_ingredient:
-        parts.append(
-            f"medication code '{spec.medication_code}' and generic ingredient '{spec.medication_ingredient}'"
+    safe_diag = (
+        APPROVED_DIAGNOSIS_LABELS[spec.diagnosis_code]
+        if spec.diagnosis_code in APPROVED_DIAGNOSIS_LABELS
+        else ("specified diagnosis code" if spec.diagnosis_code else None)
+    )
+    if safe_diag:
+        parts.append(f"diagnosis {safe_diag} on any date")
+
+    safe_med_code: str | None = None
+    safe_med_ing: str | None = None
+    if spec.medication_code:
+        safe_med_code = APPROVED_MEDICATION_CODE_LABELS.get(
+            spec.medication_code, "specified medication code"
         )
-    elif spec.medication_code:
-        parts.append(f"medication code '{spec.medication_code}'")
-    elif spec.medication_ingredient:
-        parts.append(f"normalized generic ingredient '{spec.medication_ingredient}'")
+    if spec.medication_ingredient:
+        safe_med_ing = APPROVED_INGREDIENT_LABELS.get(
+            spec.medication_ingredient, "specified generic ingredient"
+        )
+
+    if safe_med_ing and not safe_med_code:
+        parts.append(safe_med_ing)
+    elif safe_med_code and safe_med_ing:
+        parts.append(f"medication {safe_med_code} and {safe_med_ing}")
+    elif safe_med_code:
+        parts.append(f"medication {safe_med_code}")
 
     if spec.min_age_at_med_start is not None and spec.max_age_at_med_start is not None:
         parts.append(
@@ -199,10 +250,22 @@ def build_cohort_explanation(spec: CohortQuerySpec) -> dict[str, Any]:
             f"exact calendar age <= {spec.max_age_at_med_start} on earliest medication START date (March 1 leap-day policy)"
         )
 
+    safe_lab: str | None = None
+    safe_unit: str | None = None
     if spec.lab_code:
-        lab_desc = f"numeric observation code '{spec.lab_code}'"
+        safe_lab = APPROVED_LAB_LABELS.get(spec.lab_code, "specified observation code")
+        lab_desc = f"numeric observation {safe_lab}"
         if spec.lab_unit:
-            lab_desc += f" in standardized unit '{spec.lab_unit}'"
+            safe_unit = (
+                spec.lab_unit
+                if spec.lab_unit in APPROVED_UNIT_LABELS
+                else "specified standardized unit"
+            )
+            lab_desc += (
+                f" in standardized unit '{safe_unit}'"
+                if spec.lab_unit in APPROVED_UNIT_LABELS
+                else f" in {safe_unit}"
+            )
         if spec.lab_operator and spec.lab_threshold is not None:
             lab_desc += f" with value {spec.lab_operator} {spec.lab_threshold}"
         if spec.temporal_relation == "after":
@@ -215,13 +278,13 @@ def build_cohort_explanation(spec: CohortQuerySpec) -> dict[str, Any]:
 
     return {
         "summary": "Distinct patients matching: " + "; ".join(parts) + ".",
-        "diagnosis_code": spec.diagnosis_code,
-        "medication_code": spec.medication_code,
-        "medication_ingredient": spec.medication_ingredient,
+        "diagnosis_code": spec.diagnosis_code if spec.diagnosis_code in APPROVED_DIAGNOSIS_LABELS else ("<custom>" if spec.diagnosis_code else None),
+        "medication_code": spec.medication_code if spec.medication_code in APPROVED_MEDICATION_CODE_LABELS else ("<custom>" if spec.medication_code else None),
+        "medication_ingredient": spec.medication_ingredient if spec.medication_ingredient in APPROVED_INGREDIENT_LABELS else ("<custom>" if spec.medication_ingredient else None),
         "min_age_at_med_start": spec.min_age_at_med_start,
         "max_age_at_med_start": spec.max_age_at_med_start,
-        "lab_code": spec.lab_code,
-        "lab_unit": spec.lab_unit,
+        "lab_code": spec.lab_code if spec.lab_code in APPROVED_LAB_LABELS else ("<custom>" if spec.lab_code else None),
+        "lab_unit": safe_unit,
         "lab_operator": spec.lab_operator,
         "lab_threshold": spec.lab_threshold,
         "temporal_relation": spec.temporal_relation,

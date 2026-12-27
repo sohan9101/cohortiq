@@ -142,5 +142,45 @@ All 13 diagnostics in `src/cohortiq/profiler.py` originated from the obsolete Du
 - `src/cohortiq/etl/pipeline.py` still imports private helper `_get_process_memory_mb` from `cohortiq.profiler` (works cleanly; could move to a shared utility module later if desired).
 - `data/processed/cohortiq.db` size (`821.77 MB`) and future API/UI phases remain deferred.
 
+---
+
+## Phase 3: Secure Research REST API (2026-12-27)
+
+### Checkpoint Prerequisite
+- Committed clean pre-Phase-3 checkpoint: `ceca8842903aba203b8062279d6e90095e00fb61` (`ceca884`).
+- Caught and removed an absolute personal filesystem path (`<workspace>/data/raw` -> `data/raw`) in `reports/data_profile.json` and updated `profiler_stdlib.py` to emit `data_dir.name` before committing.
+
+### Work Performed
+- Implemented stdlib-only local REST API under `src/cohortiq/api/`:
+  - `responses.py` — strict JSON envelopes (`released`, canonical identical `suppressed` without metadata/timing, generic `error`), `allow_nan=False`, and `assert_safe_research_output`.
+  - `security.py` — loopback `Host`/`Origin` validation, security headers (`Cache-Control: no-store`, `nosniff`, `no-referrer`, `DENY`, restrictive CSP, no CORS), strict framing (`Transfer-Encoding`/duplicate `Content-Length` rejected), `16 KiB` body limit, strict UTF-8 & JSON parsing (no duplicate keys or `NaN`/`Infinity`), safe static asset resolver blocking traversal/encoding/symlinks/hidden files, and safe structured logging.
+  - `report_service.py` — explicit field allowlists over `pipeline_runs`, `etl_summary.json`, and `research_verification.json` (run-linkage check honestly marks the Phase 2 report `historical_or_unverified` because it lacks `warehouse_run_id`).
+  - `routes.py` — explicit route allowlist (`/`, `/api/health`, `/api/overview`, `/api/presets`, `/api/research/preset`, `/api/research/query`, `/api/quality`, `/api/privacy`, `/api/verification`), bounded query concurrency (`Semaphore(4)`), zero duplicated SQL logic.
+  - `server.py` — `ThreadingHTTPServer` bound to `127.0.0.1` by default, suppressed default raw-URL logging, `server_version="CohortIQ"`, `sys_version=""`, read timeout `5s`.
+- Added optional `timeout_seconds` (`set_progress_handler`) to `execute_cohort_query()` in `src/cohortiq/research/cohort.py`.
+- Added `scripts/run_server.py`, `tests/test_api.py`, and `tests/test_api_security.py`.
+- **Tests:** `42/42` passed (`7.799 s`). Removed unused `import socket` in `tests/test_api.py` caught by AST scan and re-ran `test_api.py`.
+- **Full-warehouse smoke test:** All endpoints returned expected responses (`mandatory = 66` in `130.24 ms`, `diagnosis 44054006 = 382` in `12.35 ms`, `health` `6.5 ms`, `presets` `2.54 ms`, `overview` `131.36 ms`, `quality` `143.15 ms`, `privacy` `51.28 ms`, `verification` `46.09 ms`, rejected `patient_id` `400` in `3.05 ms`).
+
+### Errors Caught & Fixed
+- Removed unused `import socket` in `tests/test_api.py` and re-ran `test_api.py` (`6/6` passed).
+- Restored Phase 2 CLI commands alongside Phase 3 server startup instructions in `README.md`.
+
+### Remaining Security Limitations
+- No authentication/authorization (loopback demo only; required for multi-user/production).
+- Threshold suppression does not stop repeated-query differencing attacks or unpadded timing side channels.
+- `research_verification.json` from Phase 2 lacks `warehouse_run_id`, so `/api/verification` accurately reports `historical_or_unverified` until re-generated with run linkage.
+- No HTTPS/TLS termination (local loopback only).
+- Does not claim HIPAA, GDPR, or production healthcare compliance.
+
+### Phase 3 Review Corrections (2026-12-27)
+1. **Run-ID verification linkage:** Updated `src/cohortiq/research/independent_verify.py` to read the latest completed `pipeline_runs.run_id` and record `warehouse_run_id` in `reports/research_verification.json`. Re-ran verification (`3c6db7523a4c47b595715f012940a02c`, `primary_sql = 66`, `independent_raw_csv = 66`, `eligible_sets_agree = true`). Confirmed `/api/verification` and `/api/overview` now report `current`.
+2. **Explanation echo prevention:** Updated `build_cohort_explanation()` in `src/cohortiq/research/query_builder.py` to emit approved clinical labels only and generic descriptions (`"specified diagnosis code"`, etc.) for unrecognized custom inputs.
+3. **Explicit static asset manifest:** Replaced extension-only allowlist in `src/cohortiq/api/security.py` with `APPROVED_STATIC_ASSETS` (`index.html`, `app.css`, `app.js`, `favicon.svg`, `favicon.ico`).
+4. **Exact same-origin port enforcement:** Updated `validate_host_header()`, `validate_origin_header()`, and `CohortIQRequestHandler._check_host_and_origin()` to enforce exact loopback host and server port match.
+5. **Regression tests:** Added tests for missing/mismatched/matching `warehouse_run_id`, unrecognized custom query explanation non-echo, unapproved `.css` asset blocking, wrong-port `Host`, wrong-port `Origin`, cross-host loopback `Origin`, and exact matching same-origin `Origin`. All **43/43 tests pass** (`14.199 s`).
+
+
+
 
 

@@ -12,8 +12,9 @@ Following repeated PyPI download timeouts (`8.3 kB/s`) during Phase 0, CohortIQ 
 
 - **Phase 0 (Complete):** Modular scaffold, privacy-safe aggregate profiler, and profiling reports (`reports/data_profile.*`).
 - **Phase 1 (Complete):** Streaming ETL, terminology & unit normalization, exact row deduplication, HMAC-SHA256 pseudonymization, SQLite warehouse with enforced foreign keys and indexes, full audit/reconciliation, and `unittest` suite.
-- **Phase 2 (Complete — awaiting review):** Parameterized clinical research query engine, exact calendar-aware age calculation, centralized `k >= 10` privacy guard, five presets, independent raw-CSV verifier (100% set agreement), and 32 passing unit tests.
-- **Next Phase (Pending approval):** Researcher API and frontend dashboard.
+- **Phase 2 (Complete):** Parameterized clinical research query engine, exact calendar-aware age calculation, centralized `k >= 10` privacy guard, five presets, independent raw-CSV verifier (100% set agreement), and 32 passing unit tests.
+- **Phase 3 (Complete — awaiting review):** Local loopback-only secure REST API using stdlib `ThreadingHTTPServer`, allowlisted routes, strict JSON/framing/Host/Origin/static security controls, `k >= 10` suppression, 42 passing unit + integration tests, and full-warehouse smoke test.
+- **Next Phase (Pending approval):** Frontend dashboard UI.
 
 ## Directory Structure
 
@@ -79,7 +80,43 @@ $env:PYTHONPATH = 'src'
 .\.venv\Scripts\python.exe scripts\run_research.py --db-path data\processed\cohortiq.db --preset mandatory --explain-plan
 .\.venv\Scripts\python.exe scripts\run_research.py --db-path data\processed\cohortiq.db --verify-independent --raw-dir data\raw
 .\.venv\Scripts\python.exe scripts\run_research.py --db-path data\processed\cohortiq.db --query-json '{"diagnosis_code":"44054006"}'
+
+# Phase 3 Local REST API (loopback only, stdlib only)
+.\.venv\Scripts\python.exe scripts\run_server.py --db-path data\processed\cohortiq.db --host 127.0.0.1 --port 8000
 ```
+
+## Phase 3 Local Research REST API
+
+Local loopback-only (`127.0.0.1`) demonstration server built exclusively on Python 3.11 stdlib (`http.server.ThreadingHTTPServer`). Not intended for public exposure or multi-user production deployment without authentication, RBAC, TLS, and differencing defenses.
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/` | Minimal HTML readiness page |
+| `GET` | `/api/health` | Warehouse readiness & schema compatibility (`503` if unavailable) |
+| `GET` | `/api/overview` | Reconciliation record counts vs threshold-gated patient count |
+| `GET` | `/api/presets` | Preset IDs, titles, descriptions, and query definitions (no cached counts) |
+| `POST` | `/api/research/preset` | Execute a named preset (`{"preset":"mandatory"}`) |
+| `POST` | `/api/research/query` | Execute a validated custom JSON cohort query |
+| `GET` | `/api/quality` | Allowlisted ETL reconciliation, normalization, and quarantine summaries |
+| `GET` | `/api/privacy` | Threshold, pseudonymization, differencing risk, and limitations |
+| `GET` | `/api/verification` | Independent verification summary (run-linkage check & suppression) |
+
+Example requests:
+
+```powershell
+# Released preset response
+# {"status":"released","count":66,"explanation":"Distinct patients matching: ..."}
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/research/preset -ContentType 'application/json' -Body '{"preset":"mandatory"}'
+
+# Custom cohort query
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/research/query -ContentType 'application/json' -Body '{"diagnosis_code":"44054006"}'
+```
+
+- **Suppressed response (`0..9`):** `{"status":"suppressed","count":null,"message":"Result withheld because it does not meet the minimum cohort size."}` (identical across all counts `< 10`; no timing or metadata).
+- **Security controls:** Loopback-only binding, exact same-origin `Host` & `Origin` enforcement (including server port), no permissive CORS, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, restrictive `CSP`, 16 KiB max body, strict UTF-8 & JSON parsing (no duplicate keys, no `NaN`/`Infinity`), rejection of `Transfer-Encoding` and duplicate `Content-Length`, bounded query concurrency (`Semaphore(4)`), SQLite `set_progress_handler` timeout (`5s`), read-only DB connections per request, safe structured logging (no raw URLs/inputs), approved-label-only query explanations (never echoing unrecognized custom strings), and explicit static asset manifest (`/static/*` only, never repo root).
+- **Verification linkage:** `reports/research_verification.json` records `warehouse_run_id`; `/api/verification` returns `report_status: "current"` only when it matches the latest completed `pipeline_runs.run_id` (otherwise `"historical_or_unverified"`).
+- **Troubleshooting:** If `/api/health` returns `503`, confirm `data/processed/cohortiq.db` exists and matches schema version `1.0.0`. If startup fails with port in use, pass `--port 8001`.
+- **Compliance & limitations:** Threshold suppression does not prevent repeated-query differencing or timing side channels. This project does **not** claim HIPAA, GDPR, or production healthcare compliance.
 
 ## Phase 2 Clinical Research Semantics & Privacy
 

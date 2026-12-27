@@ -83,6 +83,25 @@ class TestQueryBuilder(unittest.TestCase):
         self.assertIn("March 1 leap-day policy", exp["summary"])
         self.assertEqual(exp["counting_method"], "distinct_patients_via_exists")
 
+    def test_explanation_does_not_echo_unrecognized_custom_strings(self) -> None:
+        custom = CohortQuerySpec(
+            diagnosis_code="CUSTOM_ID_9991",
+            medication_ingredient="ALICE_SECRET_DRUG",
+            lab_code="LAB_TOKEN_77",
+            lab_unit="customUnit",
+            lab_operator=">",
+            lab_threshold=5.0,
+            temporal_relation="any",
+        )
+        exp = build_cohort_explanation(custom)
+        joined = str(exp)
+        for secret in ("CUSTOM_ID_9991", "ALICE_SECRET_DRUG", "LAB_TOKEN_77", "customUnit"):
+            self.assertNotIn(secret, joined)
+        self.assertIn("specified diagnosis code", exp["summary"])
+        self.assertIn("specified generic ingredient", exp["summary"])
+        self.assertIn("specified observation code", exp["summary"])
+        self.assertIn("specified standardized unit", exp["summary"])
+
 
 if __name__ == "__main__":
     unittest.main()

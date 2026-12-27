@@ -200,6 +200,25 @@ def _fetch_primary_mandatory_set_sql(db_path: Path) -> set[str]:
         conn.close()
 
 
+def _fetch_current_run_id(db_path: Path) -> str | None:
+    """Read the latest completed warehouse run_id for verification linkage."""
+    uri = f"file:{db_path.resolve().as_posix()}?mode=ro"
+    conn = sqlite3.connect(uri, uri=True)
+    try:
+        row = conn.execute(
+            """
+            SELECT run_id
+            FROM pipeline_runs
+            WHERE status = 'completed'
+            ORDER BY started_at_utc DESC
+            LIMIT 1;
+            """
+        ).fetchone()
+        return str(row[0]) if row and row[0] is not None else None
+    finally:
+        conn.close()
+
+
 def verify_mandatory_question(
     *,
     db_path: Path,
@@ -207,6 +226,8 @@ def verify_mandatory_question(
     key_path: Path | None = None,
 ) -> dict[str, Any]:
     """Compare primary SQL warehouse set vs independent streaming raw-CSV set privately."""
+    warehouse_run_id = _fetch_current_run_id(db_path)
+
     t_primary = time.perf_counter()
     primary_set = _fetch_primary_mandatory_set_sql(db_path)
     primary_ms = (time.perf_counter() - t_primary) * 1000.0
@@ -235,6 +256,7 @@ def verify_mandatory_question(
 
     payload: dict[str, Any] = {
         "verification": "mandatory_research_question",
+        "warehouse_run_id": warehouse_run_id,
         "privacy_threshold": MIN_COHORT_SIZE,
         "primary_sql": {**primary_gated, "elapsed_ms": round(primary_ms, 2)},
         "independent_raw_csv": {**ind_gated, "elapsed_ms": round(ind_ms, 2)},

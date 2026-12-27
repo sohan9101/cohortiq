@@ -17,7 +17,12 @@ from cohortiq.research.query_builder import (
 from cohortiq.warehouse.database import open_readonly_connection
 
 
-def execute_cohort_query(db_path: Path, spec: CohortQuerySpec) -> dict[str, Any]:
+def execute_cohort_query(
+    db_path: Path,
+    spec: CohortQuerySpec,
+    *,
+    timeout_seconds: float | None = None,
+) -> dict[str, Any]:
     """Execute a validated cohort count query in read-only mode with privacy suppression."""
     if not db_path.is_file():
         raise FileNotFoundError(f"Warehouse database not found: {db_path}")
@@ -25,10 +30,13 @@ def execute_cohort_query(db_path: Path, spec: CohortQuerySpec) -> dict[str, Any]
     sql, params = build_cohort_count_sql(spec)
     explanation = build_cohort_explanation(spec)
     t0 = time.perf_counter()
+    deadline = (t0 + timeout_seconds) if timeout_seconds is not None and timeout_seconds > 0 else None
 
     conn: sqlite3.Connection | None = None
     try:
         conn = open_readonly_connection(db_path)
+        if deadline is not None:
+            conn.set_progress_handler(lambda: 1 if time.perf_counter() > deadline else 0, 10_000)
         row = conn.execute(sql, params).fetchone()
         raw_count = int(row[0]) if row and row[0] is not None else 0
     except sqlite3.Error as exc:
