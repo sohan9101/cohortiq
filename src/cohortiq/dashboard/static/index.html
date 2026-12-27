@@ -46,6 +46,13 @@
           <span>Data Quality</span>
         </button>
 
+        <button type="button" class="nav-btn" data-view="resilience">
+          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M3 10h3l2-5 3.5 10 2-5H17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Resilience Lab</span>
+        </button>
+
         <button type="button" class="nav-btn" data-view="privacy">
           <svg class="nav-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
             <path d="M10 2.5L16.5 5.2v4.6c0 4-2.8 7-6.5 8-3.7-1-6.5-4-6.5-8V5.2L10 2.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
@@ -352,6 +359,33 @@
         </article>
       </section>
 
+      <!-- RESILIENCE LAB -->
+      <section class="view" id="view-resilience" aria-labelledby="view-title">
+        <div class="kpi-grid" id="resilience-kpis" aria-live="polite"></div>
+
+        <div class="two-col">
+          <div class="banner banner-ok">
+            <strong>Isolation guarantee:</strong> Every scenario builds entirely artificial CSVs inside a temporary directory with an ephemeral SQLite warehouse and ephemeral HMAC key. The main clinical warehouse and its secret key are never opened, read, or modified.
+          </div>
+          <div class="banner banner-warn">
+            <strong>Reusability:</strong> The same configurable ETL pipeline processes alternative datasets matching the four CSV schemas (<code>--data-dir</code> / <code>--db-path</code>). End-to-end alternative-dataset validation runs separately in automated tests (<code>tests/test_resilience.py</code>).
+          </div>
+        </div>
+
+        <article class="card">
+          <div class="card-head">
+            <h2>Deliberate Failure Scenarios</h2>
+            <div class="head-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="run-all-resilience-btn">Run All Tests</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="reset-resilience-btn">Reset Results</button>
+            </div>
+          </div>
+          <p class="muted">Execute real ETL pipeline runs against synthetic malformed inputs via <code>POST /api/resilience/run</code>. Outcomes are asserted directly from temporary warehouse tables and audit records — never simulated or hardcoded.</p>
+          <div class="banner banner-error is-hidden" id="resilience-alert" role="alert" aria-live="assertive"></div>
+          <div class="resilience-grid" id="resilience-grid"></div>
+        </article>
+      </section>
+
       <!-- PRIVACY & SAFETY -->
       <section class="view" id="view-privacy" aria-labelledby="view-title">
         <article class="card">
@@ -572,6 +606,8 @@ python -m unittest discover -s tests -v</pre>
                 <tr><td><code>GET</code></td><td><code>/api/quality</code></td><td>Allowlisted ETL reconciliation, normalization, and quarantine summaries.</td></tr>
                 <tr><td><code>GET</code></td><td><code>/api/privacy</code></td><td>Privacy threshold, pseudonymization policy, threats, and mitigations.</td></tr>
                 <tr><td><code>GET</code></td><td><code>/api/verification</code></td><td>Run-linked independent verification summary with disclosure controls.</td></tr>
+                <tr><td><code>GET</code></td><td><code>/api/resilience/scenarios</code></td><td>Allowlisted synthetic ETL failure scenario definitions (no execution results).</td></tr>
+                <tr><td><code>POST</code></td><td><code>/api/resilience/run</code></td><td>Execute one allowlisted scenario or run all eight inside isolated temporary warehouses.</td></tr>
               </tbody>
             </table>
           </div>

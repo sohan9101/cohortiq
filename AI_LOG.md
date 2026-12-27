@@ -240,6 +240,34 @@ All 13 diagnostics in `src/cohortiq/profiler.py` originated from the obsolete Du
 - **Browser QA status:** Automated Chrome inspection remains blocked (`DevToolsActivePort` missing). Manual checklist supplied; no browser results fabricated.
 - **Feature freeze:** Uncommitted and not pushed; awaiting final approval.
 
+---
+
+## Phase 5.1: Pipeline Resilience Lab & Reusability Validation (2026-12-28)
+
+### Baseline & Implementation
+- Built on clean baseline commit `538ab35` (tag `v1.0.0-hackathon-baseline`).
+- Created `src/cohortiq/resilience/fixtures.py` (deterministic synthetic 4-CSV generators with zero real rows copied) and `src/cohortiq/resilience/runner.py` (isolated `tempfile.TemporaryDirectory` runner with ephemeral SQLite DB + ephemeral HMAC key, asserting actual DB contents and `audit_events` + strict allowlisted outputs).
+- Integrated `GET /api/resilience/scenarios` and `POST /api/resilience/run` into `src/cohortiq/api/routes.py` and `src/cohortiq/api/server.py` (bounded by `resilience_semaphore = Semaphore(1)`, strict payload validation, zero input echo).
+- Added **Resilience Lab** as the 7th sidebar view (immediately after *Data Quality*) inside existing static assets (`index.html`, `app.css`, `app.js` — zero new asset files, strict CSP compliant, no `innerHTML`).
+- Added `tests/test_resilience.py` covering all 8 scenarios, temp-dir cleanup on success and injected failure, alternative-dataset validation, API security, unknown-scenario rejection, and `503 SERVER_BUSY` concurrency protection.
+
+### Actual Observed Scenario Outcomes (Isolated Temp Warehouses)
+1. **A (`invalid_calendar_date`):** Passed — `src=2, acc=1, rej=1`, `START_INVALID_CALENDAR_DATE` (`115.85 ms`).
+2. **B (`unknown_patient_reference`):** Passed — `src=2, acc=1, rej=1`, `UNKNOWN_PATIENT_REFERENCE`, 0 FK violations (`84.0 ms`).
+3. **C (`exact_duplicate_observation`):** Passed — `src=3, acc=2, dup=1`, `EXACT_DUPLICATE_ROW` (`83.79 ms`).
+4. **D (`incompatible_lab_unit`):** Passed — `src=2, acc=1, rej=1`, `INCOMPATIBLE_UNIT_EGFR_ML_MIN` (`90.35 ms`).
+5. **E (`invalid_medication_interval`):** Passed — `src=2, acc=2, corr=1`, `STOP_BEFORE_START`, valid `START` preserved, `STOP -> NULL` (`105.72 ms`).
+6. **F (`literal_null_unit`):** Passed — `src=2, acc=2, corr=1`, `UNIT_SENTINEL_NULL`, plus `NON_ALLOWLISTED_TEXT_VALUE` on `69453-9` (`149.43 ms`).
+7. **G (`unknown_medication_code`):** Passed — `src=2, acc=2`, `mapping_status='unmapped'`, `generic_name=NULL`, `is_metformin=0`. **Accurate ETL note:** tracked in `medication_normalization.unmapped_codes` summary (`UNMAPPED_MEDICATION_SUMMARY`); current ETL does not emit a row-level `audit_events` row for unmapped meds (policy documented accurately, ETL semantics unchanged).
+8. **H (`non_allowlisted_free_text`):** Passed — `src=2, acc=2, corr=1`, `NON_ALLOWLISTED_TEXT_VALUE` + `UNIT_SENTINEL_NULL`, synthetic marker absent from DB, audit table, and API response (`285.46 ms`).
+
+### Alternative-Dataset Reusability & Preservation Checks
+- **Alternative 15-patient synthetic dataset:** `11/11` checks passed (all 4 CSVs reconciled, 0 FK violations, invalid date rejected, eGFR quarantined, dup removed, unmapped med accepted, independent expected `mandatory = 10` released, no double counting, `0/1/9` identical suppressed, stable pseudonyms & identical totals across repeated runs).
+- **Regression tests:** `47/47` passed (`12.319 s`); `compileall` exited `0`; `STATIC_HYGIENE_OK`.
+- **Main warehouse byte-for-byte preservation:** `run_id = 3c6db7523a4c47b595715f012940a02c`, DB SHA-256 `bb6ac84ccd22c1cc652cfbeb10a480b2fa304c7d11c8be2a642e058314f271b0`, HMAC key SHA-256 `c3d286de293773de4846e584aca367cf21eba981a253d1dce76ade9a6fd0c239` — all matched identically before and after.
+- **Browser QA limitation:** Automated Chrome inspection remains blocked (`DevToolsActivePort` missing). Restarted local server so new `/api/resilience/*` routes are live at `http://127.0.0.1:8000`.
+- **Uncommitted:** Awaiting human review before committing Phase 5.1.
+
 
 
 

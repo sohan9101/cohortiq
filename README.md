@@ -14,8 +14,9 @@ Following repeated PyPI download timeouts (`8.3 kB/s`) during Phase 0, CohortIQ 
 - **Phase 1 (Complete):** Streaming ETL, terminology & unit normalization, exact row deduplication, HMAC-SHA256 pseudonymization, SQLite warehouse with enforced foreign keys and indexes, full audit/reconciliation, and `unittest` suite.
 - **Phase 2 (Complete):** Parameterized clinical research query engine, exact calendar-aware age calculation, centralized `k >= 10` privacy guard, five presets, independent raw-CSV verifier (100% set agreement), and 32 passing unit tests.
 - **Phase 3 (Complete):** Local loopback-only secure REST API using stdlib `ThreadingHTTPServer`, allowlisted routes, exact same-origin port enforcement, explicit static asset manifest, run-linked independent verification (`current`), non-echoing query explanations, and 43 passing unit + integration tests.
-- **Phase 4 / 4.1 / 4.2 (Feature Freeze — awaiting final review):** Zero-dependency, CSP-safe Clinical Intelligence dashboard (`index.html`, `app.css`, `app.js`, `favicon.svg`) with sticky desktop sidebar & Research Lab result panel, unambiguous preset selection badges, inline SVG navigation icons, featured above-the-fold mandatory query card (neutral non-causal phrasing), accurate *Literal Null Unit Markers* terminology, interactive 4-test Privacy Defense Simulator, dual-path SVG Verification diagram, and end-to-end Architecture diagram. All metrics and results load live from the API.
-- **Browser QA status:** Automated Chrome checks remain blocked by disabled Chrome remote debugging (`DevToolsActivePort` missing); manual visual checklist provided for final review.
+- **Phase 4 / 4.1 / 4.2 (Baseline tag `v1.0.0-hackathon-baseline`):** Zero-dependency, CSP-safe Clinical Intelligence dashboard (`index.html`, `app.css`, `app.js`, `favicon.svg`) with sticky desktop sidebar & Research Lab result panel, interactive 4-test Privacy Defense Simulator, dual-path SVG Verification diagram, and end-to-end Architecture diagram.
+- **Phase 5.1 (Complete — awaiting review):** Isolated Pipeline Resilience Lab (`src/cohortiq/resilience/`, `GET /api/resilience/scenarios`, `POST /api/resilience/run`, and **Resilience Lab** dashboard tab) validating 8 deliberately malformed synthetic failure scenarios + 11 alternative-dataset reusability checks inside ephemeral temp directories without touching the main warehouse. **47/47 unit & integration tests passing.**
+- **Browser QA status:** Automated Chrome checks remain blocked by disabled Chrome remote debugging (`DevToolsActivePort` missing).
 
 ## Directory Structure
 
@@ -101,6 +102,8 @@ Local loopback-only (`127.0.0.1`) demonstration server built exclusively on Pyth
 | `GET` | `/api/quality` | Allowlisted ETL reconciliation, normalization, and quarantine summaries |
 | `GET` | `/api/privacy` | Threshold, pseudonymization, differencing risk, and limitations |
 | `GET` | `/api/verification` | Independent verification summary (run-linkage check & suppression) |
+| `GET` | `/api/resilience/scenarios` | Allowlisted synthetic ETL failure scenario definitions (no execution results) |
+| `POST` | `/api/resilience/run` | Execute one allowlisted scenario (`{"scenario":"..."}`) or `{"run_all":true}` in an isolated temp warehouse |
 
 Example requests:
 

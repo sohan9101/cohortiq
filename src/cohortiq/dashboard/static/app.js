@@ -13,6 +13,10 @@ const VIEW_META = {
     title: "Data Quality",
     subtitle: "Reconciliation accounting, terminology coverage, unit normalization, and quarantines.",
   },
+  resilience: {
+    title: "Pipeline Resilience Lab",
+    subtitle: "Validate clinical data reliability through isolated, reproducible failure scenarios.",
+  },
   privacy: {
     title: "Privacy & Safety",
     subtitle: "Interactive safety checks, disclosure controls, threat model, and known limitations.",
@@ -155,6 +159,10 @@ const state = {
   isCustomDirty: false,
   activeQueryToken: 0,
   safetyRunning: false,
+  resilienceScenarios: [],
+  resilienceResults: {},
+  resilienceRunning: false,
+  activeResilienceToken: 0,
 };
 
 function el(tag, className, text) {
@@ -683,6 +691,220 @@ async function loadQuality() {
   fillTableBody(document.getElementById("unit-quarantines-body"), qRows, "No quarantined units recorded.", 4);
 }
 
+function showResilienceAlert(message) {
+  const box = document.getElementById("resilience-alert");
+  if (!box) return;
+  if (!message) {
+    box.textContent = "";
+    box.classList.add("is-hidden");
+    return;
+  }
+  box.textContent = message;
+  box.classList.remove("is-hidden");
+}
+
+function updateResilienceKpis() {
+  const grid = document.getElementById("resilience-kpis");
+  if (!grid) return;
+  clearNode(grid);
+  const total = state.resilienceScenarios.length;
+  const results = Object.values(state.resilienceResults);
+  const executed = results.length;
+  const passed = results.filter((r) => r.status === "passed").length;
+  const failed = results.filter((r) => r.status === "failed" || r.status === "error").length;
+
+  grid.appendChild(makeKpiCard("Available Scenarios", formatNum(total), "Isolated synthetic ETL tests"));
+  grid.appendChild(makeKpiCard("Tests Executed", formatNum(executed), "Executed against live API"));
+  grid.appendChild(makeKpiCard("Tests Passed", formatNum(passed), "Verified against temp warehouse"));
+  grid.appendChild(makeKpiCard("Tests Failed", formatNum(failed), "Includes failed or errored runs"));
+}
+
+function applyResilienceResultToCard(res) {
+  const id = res.scenario_id;
+  const badge = document.getElementById(`resilience-badge-${id}`);
+  const out = document.getElementById(`resilience-out-${id}`);
+  if (!badge || !out) return;
+
+  const statusMap = {
+    passed: ["Passed", "badge-ok"],
+    failed: ["Failed", "badge-err"],
+    error: ["Error", "badge-err"],
+  };
+  const [label, variant] = statusMap[res.status] || ["Not Run", "badge-neutral"];
+  setBadge(badge, label, variant);
+
+  clearNode(out);
+  out.classList.remove("is-hidden");
+  out.appendChild(el("div", "safety-label", "Actual Observed Outcome"));
+  out.appendChild(el("p", "resilience-block", res.actual_outcome || "No outcome details available."));
+
+  if (Array.isArray(res.audit_reasons) && res.audit_reasons.length > 0) {
+    const rw = el("div", "resilience-reasons");
+    for (const code of res.audit_reasons) {
+      rw.appendChild(el("span", "badge badge-neutral", code));
+    }
+    out.appendChild(rw);
+  }
+
+  if (res.synthetic_metrics) {
+    const m = res.synthetic_metrics;
+    const mw = el("div", "resilience-metrics");
+    mw.appendChild(el("span", "badge badge-accent", `src ${m.source_rows}`));
+    mw.appendChild(el("span", "badge badge-ok", `acc ${m.accepted_rows}`));
+    if (m.rejected_rows > 0) mw.appendChild(el("span", "badge badge-warn", `rej ${m.rejected_rows}`));
+    if (m.duplicate_rows_removed > 0) mw.appendChild(el("span", "badge badge-neutral", `dup ${m.duplicate_rows_removed}`));
+    if (m.corrected_rows > 0) mw.appendChild(el("span", "badge badge-accent", `corr ${m.corrected_rows}`));
+    if (res.synthetic_elapsed_ms != null) {
+      mw.appendChild(el("span", "badge badge-neutral", `${res.synthetic_elapsed_ms} ms`));
+    }
+    out.appendChild(el("div", "safety-label", "Synthetic Reconciliation"));
+    out.appendChild(mw);
+  }
+}
+
+function renderResilienceCards() {
+  const grid = document.getElementById("resilience-grid");
+  if (!grid) return;
+  clearNode(grid);
+  if (state.resilienceScenarios.length === 0) {
+    grid.appendChild(el("p", "muted", "Resilience scenarios are currently unavailable."));
+    updateResilienceKpis();
+    return;
+  }
+
+  for (const sc of state.resilienceScenarios) {
+    const card = el("div", "resilience-card");
+    const head = el("div", "resilience-card-head");
+    head.appendChild(el("h3", null, sc.title || sc.id));
+    const badge = el("span", "badge badge-neutral", "Not Run");
+    badge.id = `resilience-badge-${sc.id}`;
+    head.appendChild(badge);
+    card.appendChild(head);
+
+    card.appendChild(el("div", "safety-label", "Clinical Data Problem"));
+    card.appendChild(el("p", "resilience-block", sc.problem || ""));
+    card.appendChild(el("div", "safety-label", "Expected Pipeline Behavior"));
+    card.appendChild(el("p", "resilience-block", sc.expected_behavior || ""));
+
+    const btn = el("button", "btn btn-secondary btn-sm", "Run Test");
+    btn.type = "button";
+    btn.dataset.resilienceTest = sc.id;
+    btn.addEventListener("click", () => runSingleResilience(sc.id));
+    card.appendChild(btn);
+
+    const out = el("div", "resilience-outcome is-hidden");
+    out.id = `resilience-out-${sc.id}`;
+    card.appendChild(out);
+
+    grid.appendChild(card);
+    if (state.resilienceResults[sc.id]) {
+      applyResilienceResultToCard(state.resilienceResults[sc.id]);
+    }
+  }
+  updateResilienceKpis();
+}
+
+function setResilienceButtonsDisabled(disabled) {
+  const allBtn = document.getElementById("run-all-resilience-btn");
+  if (allBtn) allBtn.disabled = disabled;
+  document.querySelectorAll("[data-resilience-test]").forEach((b) => {
+    b.disabled = disabled;
+  });
+}
+
+async function loadResilienceScenarios() {
+  const res = await apiRequest("GET", "/api/resilience/scenarios");
+  if (!res.ok || !res.data || !Array.isArray(res.data.scenarios)) {
+    state.resilienceScenarios = [];
+    showResilienceAlert("Unable to load resilience scenario definitions from the API.");
+    renderResilienceCards();
+    return;
+  }
+  state.resilienceScenarios = res.data.scenarios;
+  renderResilienceCards();
+}
+
+async function runSingleResilience(scenarioId) {
+  if (state.resilienceRunning) return;
+  state.resilienceRunning = true;
+  const token = ++state.activeResilienceToken;
+  showResilienceAlert("");
+  setResilienceButtonsDisabled(true);
+  setBadge(document.getElementById(`resilience-badge-${scenarioId}`), "Running...", "badge-neutral");
+
+  try {
+    const resp = await apiRequest("POST", "/api/resilience/run", { scenario: scenarioId });
+    if (token !== state.activeResilienceToken) return;
+    if (!resp.ok || !resp.data || !resp.data.result) {
+      const msg = (resp.data && resp.data.message) || "Resilience scenario could not be executed.";
+      showResilienceAlert(msg);
+      const errRes = {
+        scenario_id: scenarioId,
+        status: "error",
+        actual_outcome: msg,
+        audit_reasons: [],
+        synthetic_metrics: null,
+      };
+      state.resilienceResults[scenarioId] = errRes;
+      applyResilienceResultToCard(errRes);
+    } else {
+      state.resilienceResults[scenarioId] = resp.data.result;
+      applyResilienceResultToCard(resp.data.result);
+    }
+    updateResilienceKpis();
+  } finally {
+    state.resilienceRunning = false;
+    setResilienceButtonsDisabled(false);
+  }
+}
+
+async function runAllResilience() {
+  if (state.resilienceRunning) return;
+  state.resilienceRunning = true;
+  const token = ++state.activeResilienceToken;
+  showResilienceAlert("");
+  setResilienceButtonsDisabled(true);
+  for (const sc of state.resilienceScenarios) {
+    setBadge(document.getElementById(`resilience-badge-${sc.id}`), "Running...", "badge-neutral");
+  }
+
+  try {
+    const resp = await apiRequest("POST", "/api/resilience/run", { run_all: true });
+    if (token !== state.activeResilienceToken) return;
+    if (!resp.ok || !resp.data || !Array.isArray(resp.data.results)) {
+      const msg = (resp.data && resp.data.message) || "Unable to execute resilience scenario suite.";
+      showResilienceAlert(msg);
+      for (const sc of state.resilienceScenarios) {
+        const errRes = {
+          scenario_id: sc.id,
+          status: "error",
+          actual_outcome: msg,
+          audit_reasons: [],
+          synthetic_metrics: null,
+        };
+        state.resilienceResults[sc.id] = errRes;
+        applyResilienceResultToCard(errRes);
+      }
+    } else {
+      for (const r of resp.data.results) {
+        state.resilienceResults[r.scenario_id] = r;
+        applyResilienceResultToCard(r);
+      }
+    }
+    updateResilienceKpis();
+  } finally {
+    state.resilienceRunning = false;
+    setResilienceButtonsDisabled(false);
+  }
+}
+
+function resetResilienceResults() {
+  state.activeResilienceToken += 1;
+  state.resilienceResults = {};
+  showResilienceAlert("");
+  renderResilienceCards();
+}
+
 function renderSafetyLab() {
   const grid = document.getElementById("safety-grid");
   clearNode(grid);
@@ -890,6 +1112,7 @@ async function refreshAll() {
     loadOverview(),
     loadPresets(),
     loadQuality(),
+    loadResilienceScenarios(),
     loadPrivacy(),
     loadVerification(),
   ]);
@@ -975,6 +1198,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("run-all-safety-btn").addEventListener("click", runAllSafetyTests);
   document.getElementById("reset-safety-btn").addEventListener("click", renderSafetyLab);
+  document.getElementById("run-all-resilience-btn").addEventListener("click", runAllResilience);
+  document.getElementById("reset-resilience-btn").addEventListener("click", resetResilienceResults);
 
   refreshAll();
 });

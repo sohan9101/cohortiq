@@ -43,6 +43,7 @@ class CohortIQHTTPServer(ThreadingHTTPServer):
         self.reports_dir = reports_dir
         self.static_dir = static_dir
         self.query_semaphore = threading.Semaphore(max_concurrent_queries)
+        self.resilience_semaphore = threading.Semaphore(1)
         super().__init__(server_address, CohortIQRequestHandler)
 
 
@@ -214,6 +215,7 @@ class CohortIQRequestHandler(BaseHTTPRequestHandler):
                     body,
                     db_path=self.server.db_path,
                     query_semaphore=self.server.query_semaphore,
+                    resilience_semaphore=self.server.resilience_semaphore,
                 )
                 err_code = payload.get("code") if status >= 400 else None
                 self._send_json(status, payload, route_id=route, error_code=err_code)

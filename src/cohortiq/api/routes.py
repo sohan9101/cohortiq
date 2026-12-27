@@ -22,6 +22,12 @@ from cohortiq.api.security import QUERY_TIMEOUT_SECONDS
 from cohortiq.research.cohort import execute_cohort_query
 from cohortiq.research.models import CohortQuerySpec, QueryValidationError
 from cohortiq.research.presets import PRESETS, get_preset
+from cohortiq.resilience.runner import (
+    SCENARIO_MAP,
+    list_scenarios,
+    run_all_scenarios,
+    run_scenario,
+)
 
 # Explicit route -> allowed HTTP methods mapping.
 ALLOWED_ROUTES: dict[str, tuple[str, ...]] = {
@@ -34,6 +40,8 @@ ALLOWED_ROUTES: dict[str, tuple[str, ...]] = {
     "/api/quality": ("GET",),
     "/api/privacy": ("GET",),
     "/api/verification": ("GET",),
+    "/api/resilience/scenarios": ("GET",),
+    "/api/resilience/run": ("POST",),
 }
 
 PRESET_TITLES: dict[str, str] = {
@@ -103,6 +111,8 @@ def handle_get_route(
         return 200, get_privacy_payload()
     if route == "/api/verification":
         return get_verification_payload(db_path, reports_dir)
+    if route == "/api/resilience/scenarios":
+        return 200, {"status": "ok", "scenarios": list_scenarios()}
     return 404, error_response("NOT_FOUND", "Requested endpoint was not found.")
 
 
@@ -142,7 +152,35 @@ def handle_post_route(
     *,
     db_path: Path,
     query_semaphore: threading.Semaphore,
+    resilience_semaphore: threading.Semaphore | None = None,
 ) -> tuple[int, dict[str, Any]]:
+    if route == "/api/resilience/run":
+        keys = set(body.keys())
+        if keys == {"run_all"} and body.get("run_all") is True:
+            mode = "all"
+            scenario_id = None
+        elif keys == {"scenario"} and isinstance(body.get("scenario"), str):
+            candidate = body["scenario"].strip()
+            if candidate not in SCENARIO_MAP:
+                return 400, error_response("INVALID_SCENARIO", "The supplied resilience scenario identifier is invalid.")
+            mode = "single"
+            scenario_id = candidate
+        else:
+            return 400, error_response("INVALID_RESILIENCE_REQUEST", "Provide either a valid 'scenario' identifier or 'run_all': true.")
+
+        sem = resilience_semaphore if resilience_semaphore is not None else threading.Semaphore(1)
+        if not sem.acquire(timeout=2.0):
+            return 503, error_response("SERVER_BUSY", "Resilience Lab is currently executing another isolated test.")
+        try:
+            if mode == "all":
+                return 200, run_all_scenarios()
+            assert scenario_id is not None
+            return 200, {"status": "ok", "mode": "single", "result": run_scenario(scenario_id)}
+        except Exception:
+            return 500, error_response("RESILIENCE_ERROR", "Unable to complete the requested resilience scenario.")
+        finally:
+            sem.release()
+
     if route == "/api/research/preset":
         if set(body.keys()) != {"preset"} or not isinstance(body.get("preset"), str):
             return 400, error_response("INVALID_PRESET", "The supplied preset request is invalid.")
