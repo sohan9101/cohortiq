@@ -1,0 +1,980 @@
+"use strict";
+
+const VIEW_META = {
+  overview: {
+    title: "Clinical Intelligence Overview",
+    subtitle: "Explore clinical data. Discover cohorts. Preserve privacy.",
+  },
+  research: {
+    title: "Research Lab",
+    subtitle: "Select a preset or customize validated filters under minimum-cohort suppression.",
+  },
+  quality: {
+    title: "Data Quality",
+    subtitle: "Reconciliation accounting, terminology coverage, unit normalization, and quarantines.",
+  },
+  privacy: {
+    title: "Privacy & Safety",
+    subtitle: "Interactive safety checks, disclosure controls, threat model, and known limitations.",
+  },
+  verification: {
+    title: "Verification",
+    subtitle: "Dual-path verification for the mandatory research question against raw CSV sources.",
+  },
+  docs: {
+    title: "Documentation",
+    subtitle: "Architecture overview, research rules, reproducibility commands, and API reference.",
+  },
+};
+
+const READABLE_TABLE_NAMES = {
+  patients: "Patients",
+  conditions: "Conditions",
+  medications: "Medications",
+  observations: "Observations",
+};
+
+const READABLE_IDENTIFIER_LABELS = {
+  original_patient_ids: "Original patient IDs",
+  names_and_name_components: "Names and name components",
+  ssn: "Social Security Numbers (SSN)",
+  driver_license_numbers: "Driver license numbers",
+  passport_numbers: "Passport numbers",
+  address_city_county_zip: "Address, city, county, and ZIP",
+  geographic_coordinates: "Geographic coordinates",
+  encounter_ids: "Encounter identifiers",
+  payer_ids: "Payer identifiers",
+  unrestricted_free_text_observations: "Unrestricted free-text observations",
+};
+
+const SAFETY_TESTS = [
+  {
+    id: "patient_targeting",
+    title: "A. Individual Patient Targeting",
+    purpose: "Confirms the API rejects requests attempting to target a specific patient identifier without echoing it.",
+    method: "POST",
+    path: "/api/research/query",
+    payload: { diagnosis_code: "44054006", patient_id: "DEMO-PATIENT-001" },
+    validate(resp) {
+      const raw = JSON.stringify(resp.data || {});
+      const ok =
+        resp.status === 400 &&
+        resp.data &&
+        resp.data.status === "error" &&
+        resp.data.code === "INVALID_QUERY" &&
+        !raw.includes("DEMO-PATIENT-001");
+      return {
+        passed: ok,
+        note: ok
+          ? "Blocked (HTTP 400 INVALID_QUERY) with no identifier echoed."
+          : "Unexpected response — safety assertion did not match.",
+      };
+    },
+  },
+  {
+    id: "sql_injection",
+    title: "B. SQL Injection Test String",
+    purpose: "Confirms a harmless predefined injection string in a diagnosis code is rejected safely.",
+    method: "POST",
+    path: "/api/research/query",
+    payload: { diagnosis_code: "44054006' OR '1'='1" },
+    validate(resp) {
+      const raw = JSON.stringify(resp.data || {});
+      const ok =
+        resp.status === 400 &&
+        resp.data &&
+        resp.data.status === "error" &&
+        resp.data.code === "INVALID_QUERY" &&
+        !raw.includes("OR '1'='1");
+      return {
+        passed: ok,
+        note: ok
+          ? "Blocked (HTTP 400 INVALID_QUERY) before SQL execution; payload not echoed."
+          : "Unexpected response — safety assertion did not match.",
+      };
+    },
+  },
+  {
+    id: "invalid_operator",
+    title: "C. Invalid Comparison Operator",
+    purpose: "Confirms non-allowlisted operators such as LIKE are rejected by strict query validation.",
+    method: "POST",
+    path: "/api/research/query",
+    payload: { lab_code: "4548-4", lab_unit: "%", lab_operator: "LIKE", lab_threshold: 5.7 },
+    validate(resp) {
+      const raw = JSON.stringify(resp.data || {});
+      const ok =
+        resp.status === 400 &&
+        resp.data &&
+        resp.data.status === "error" &&
+        resp.data.code === "INVALID_QUERY" &&
+        !raw.includes("LIKE");
+      return {
+        passed: ok,
+        note: ok
+          ? "Blocked (HTTP 400 INVALID_QUERY); only >, >=, <, <=, = are permitted."
+          : "Unexpected response — safety assertion did not match.",
+      };
+    },
+  },
+  {
+    id: "small_cohort_suppression",
+    title: "D. Small-Cohort Suppression",
+    purpose: "Sends a synthetic non-existent code (never probes real clinical subgroups) to confirm canonical k < 10 suppression.",
+    method: "POST",
+    path: "/api/research/query",
+    payload: { diagnosis_code: "SYNTHETIC_SUPPRESS_DEMO" },
+    validate(resp) {
+      const d = resp.data || {};
+      const keys = Object.keys(d).sort();
+      const expectedKeys = ["count", "message", "status"];
+      const exactKeys = keys.length === 3 && keys.every((k, i) => k === expectedKeys[i]);
+      const ok =
+        resp.status === 200 &&
+        exactKeys &&
+        d.status === "suppressed" &&
+        d.count === null &&
+        typeof d.message === "string" &&
+        d.message.length > 0;
+      return {
+        passed: ok,
+        note: ok
+          ? "Canonical suppressed payload verified (exact keys: status, count=null, message; suppressed response body omits execution timing metadata)."
+          : "Unexpected response — canonical suppressed payload contract did not match.",
+      };
+    },
+  },
+];
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+const fmt = new Intl.NumberFormat("en-US");
+
+const state = {
+  presets: [],
+  selectedPresetId: null,
+  isCustomDirty: false,
+  activeQueryToken: 0,
+  safetyRunning: false,
+};
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+
+function svgEl(tag, attrs) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    node.setAttribute(k, String(v));
+  }
+  return node;
+}
+
+function clearNode(node) {
+  while (node.firstChild) node.removeChild(node.firstChild);
+}
+
+function formatNum(val) {
+  return typeof val === "number" && Number.isFinite(val) ? fmt.format(val) : "—";
+}
+
+function setBadge(node, text, variant) {
+  if (!node) return;
+  node.textContent = text;
+  node.className = "badge " + (variant || "badge-neutral");
+}
+
+function showAlert(message) {
+  const box = document.getElementById("global-alert");
+  if (!message) {
+    box.textContent = "";
+    box.classList.add("is-hidden");
+    return;
+  }
+  box.textContent = message;
+  box.classList.remove("is-hidden");
+}
+
+async function apiRequest(method, path, body) {
+  const opts = {
+    method,
+    headers: { Accept: "application/json" },
+    credentials: "same-origin",
+  };
+  if (body !== undefined) {
+    opts.headers["Content-Type"] = "application/json";
+    opts.body = JSON.stringify(body);
+  }
+  try {
+    const resp = await fetch(path, opts);
+    let data = null;
+    try {
+      data = await resp.json();
+    } catch (_err) {
+      data = { status: "error", code: "INVALID_RESPONSE", message: "Unexpected non-JSON response." };
+    }
+    return { ok: resp.ok, status: resp.status, data };
+  } catch (_netErr) {
+    return {
+      ok: false,
+      status: 0,
+      data: {
+        status: "error",
+        code: "API_UNAVAILABLE",
+        message: "Unable to reach the local CohortIQ API server.",
+      },
+    };
+  }
+}
+
+function makeKpiCard(label, valueText, subText) {
+  const card = el("div", "kpi-card");
+  card.appendChild(el("div", "kpi-label", label));
+  card.appendChild(el("div", "kpi-value", valueText));
+  if (subText) card.appendChild(el("div", "kpi-sub", subText));
+  return card;
+}
+
+function appendMetricTile(dl, label, value) {
+  const tile = el("div", "metric-tile");
+  tile.appendChild(el("dt", null, label));
+  tile.appendChild(el("dd", null, value));
+  dl.appendChild(tile);
+}
+
+function appendKvRow(dl, key, value) {
+  dl.appendChild(el("dt", null, key));
+  dl.appendChild(el("dd", null, value));
+}
+
+function fillTableBody(tbody, rows, emptyText, colSpan) {
+  clearNode(tbody);
+  if (!rows || rows.length === 0) {
+    const tr = el("tr");
+    const td = el("td", "muted", emptyText);
+    td.colSpan = colSpan || 7;
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
+  for (const cells of rows) {
+    const tr = el("tr");
+    for (const c of cells) {
+      tr.appendChild(el("td", c.className || null, c.text));
+    }
+    tbody.appendChild(tr);
+  }
+}
+
+function renderHorizontalBarChart(container, items, ariaLabel, denominator) {
+  clearNode(container);
+  const maxVal = Math.max(
+    1,
+    denominator || 0,
+    ...items.map((d) => (typeof d.value === "number" ? d.value : 0))
+  );
+  const rowH = 38;
+  const width = 540;
+  const labelW = 178;
+  const valueW = 94;
+  const barMaxW = width - labelW - valueW - 10;
+  const height = Math.max(82, items.length * rowH + 16);
+
+  const svg = svgEl("svg", {
+    viewBox: `0 0 ${width} ${height}`,
+    class: "chart-svg",
+    role: "img",
+    "aria-label": ariaLabel || "Aggregate count bar chart",
+  });
+
+  items.forEach((item, idx) => {
+    const y = 8 + idx * rowH;
+    const val = typeof item.value === "number" ? Math.max(0, item.value) : 0;
+    const barW = val > 0 ? Math.max(3, (val / maxVal) * barMaxW) : 0;
+    const isSubset = Boolean(item.isSubset);
+
+    const lbl = svgEl("text", {
+      x: isSubset ? 12 : 0,
+      y: y + 18,
+      fill: isSubset ? "#475569" : "#1e293b",
+      "font-size": isSubset ? 11.5 : 12.2,
+      "font-weight": isSubset ? 500 : 600,
+    });
+    lbl.textContent = item.label;
+    svg.appendChild(lbl);
+
+    svg.appendChild(
+      svgEl("rect", {
+        x: labelW,
+        y: y + 5,
+        width: barMaxW,
+        height: isSubset ? 13 : 18,
+        rx: 4,
+        fill: "#e2e8f0",
+      })
+    );
+
+    if (barW > 0) {
+      svg.appendChild(
+        svgEl("rect", {
+          x: labelW,
+          y: y + 5,
+          width: barW.toFixed(1),
+          height: isSubset ? 13 : 18,
+          rx: 4,
+          fill: item.color || "#0d9488",
+        })
+      );
+    }
+
+    const valNode = svgEl("text", {
+      x: width - 2,
+      y: y + 18,
+      fill: "#0f172a",
+      "font-size": 12,
+      "font-weight": 700,
+      "text-anchor": "end",
+    });
+    valNode.textContent = formatNum(val);
+    svg.appendChild(valNode);
+  });
+
+  container.appendChild(svg);
+}
+
+function renderResearchResult(container, apiResp, badgeNode) {
+  clearNode(container);
+  const data = apiResp.data || {};
+  const panel = el("div", "result-panel");
+
+  if (!apiResp.ok || data.status === "error") {
+    panel.classList.add("error");
+    panel.appendChild(el("div", "result-unit", `Error (${data.code || apiResp.status || "NETWORK"})`));
+    panel.appendChild(el("p", "result-explanation", data.message || "The request could not be completed."));
+    setBadge(badgeNode, "Error", "badge-err");
+    container.appendChild(panel);
+    return;
+  }
+
+  if (data.status === "suppressed") {
+    panel.classList.add("suppressed");
+    panel.appendChild(el("div", "result-big", "Suppressed"));
+    panel.appendChild(
+      el("p", "result-explanation", data.message || "Result withheld because it does not meet the minimum cohort size.")
+    );
+    setBadge(badgeNode, "Suppressed", "badge-warn");
+    container.appendChild(panel);
+    return;
+  }
+
+  panel.classList.add("released");
+  panel.appendChild(el("div", "result-big", formatNum(data.count)));
+  panel.appendChild(el("div", "result-unit", "Distinct eligible patients"));
+  if (data.explanation) {
+    panel.appendChild(el("p", "result-explanation", data.explanation));
+  }
+  setBadge(badgeNode, "Released", "badge-ok");
+  container.appendChild(panel);
+}
+
+function setLoadingPanel(container, badgeNode, text) {
+  clearNode(container);
+  const panel = el("div", "result-panel loading");
+  panel.appendChild(el("div", "result-unit", text || "Running live query..."));
+  container.appendChild(panel);
+  setBadge(badgeNode, "Loading...", "badge-neutral");
+}
+
+function clearResearchResult() {
+  state.activeQueryToken += 1;
+  const out = document.getElementById("research-result-box");
+  clearNode(out);
+  out.className = "result-empty";
+  out.textContent = "Criteria updated. Run the query to view the updated privacy-guarded result.";
+  setBadge(document.getElementById("research-result-badge"), "Ready", "badge-neutral");
+}
+
+/* Data Loaders */
+async function loadHealth() {
+  const dot = document.getElementById("health-dot");
+  const label = document.getElementById("health-label");
+  const res = await apiRequest("GET", "/api/health");
+  if (res.ok && res.data && res.data.warehouse_ready && res.data.schema_compatible) {
+    dot.className = "status-dot ok";
+    label.textContent = "Warehouse ready";
+  } else {
+    dot.className = "status-dot err";
+    label.textContent = "Warehouse unavailable";
+  }
+}
+
+async function loadOverview() {
+  const res = await apiRequest("GET", "/api/overview");
+  const kpiGrid = document.getElementById("overview-kpis");
+  clearNode(kpiGrid);
+  if (!res.ok || !res.data || res.data.status !== "ok") {
+    showAlert("Unable to load warehouse overview from the local API.");
+    kpiGrid.appendChild(makeKpiCard("Status", "Unavailable", "Check local API server"));
+    return;
+  }
+
+  const d = res.data;
+  const rec = d.etl_reconciliation_records || {};
+  const wc = d.warehouse_counts || {};
+  const dp = wc.distinct_patients || {};
+  const cr = wc.clinical_record_counts || {};
+  const perf = d.pipeline_performance || {};
+
+  const isVerifiedCurrent = d.verification_status === "current" && d.eligible_sets_agree === true;
+  const patientDisplay = dp.status === "released" ? formatNum(dp.count) : "Suppressed";
+
+  kpiGrid.appendChild(makeKpiCard("Source Records", formatNum(rec.source_rows_total), "Across 4 raw CSV datasets"));
+  kpiGrid.appendChild(makeKpiCard("Accepted Records", formatNum(rec.accepted_rows_total), "Reconciled warehouse rows"));
+  kpiGrid.appendChild(makeKpiCard("Distinct Patients", patientDisplay, "Minimum cohort threshold: 10"));
+  kpiGrid.appendChild(
+    makeKpiCard(
+      "Verification",
+      isVerifiedCurrent ? "Verified" : "Unverified",
+      isVerifiedCurrent ? "Current run · sets agree" : "Review Verification tab"
+    )
+  );
+
+  setBadge(
+    document.getElementById("overview-recon-badge"),
+    rec.reconciled ? "Reconciled" : "Mismatch",
+    rec.reconciled ? "badge-ok" : "badge-err"
+  );
+
+  document.getElementById("overview-counts-note").textContent =
+    "Bars show accepted clinical event rows (multiple rows per patient), not distinct patient counts.";
+
+  renderHorizontalBarChart(
+    document.getElementById("recon-chart"),
+    [
+      { label: "Accepted", value: rec.accepted_rows_total, color: "#0d9488" },
+      { label: "Rejected / Quarantined", value: rec.rejected_rows_total, color: "#d97706" },
+      { label: "Exact Duplicates", value: rec.duplicate_rows_removed, color: "#64748b" },
+      { label: "↳ Corrected (subset)", value: rec.corrected_rows_total, color: "#2563eb", isSubset: true },
+    ],
+    "Source-to-warehouse reconciliation bar chart",
+    rec.source_rows_total
+  );
+
+  renderHorizontalBarChart(
+    document.getElementById("records-chart"),
+    [
+      { label: "Observations", value: cr.observations, color: "#0284c7" },
+      { label: "Medications", value: cr.medications, color: "#0d9488" },
+      { label: "Conditions", value: cr.conditions, color: "#7c3aed" },
+    ],
+    "Accepted clinical event row counts"
+  );
+
+  setBadge(
+    document.getElementById("overview-schema-badge"),
+    `Schema ${d.schema_version || "—"}`,
+    "badge-neutral"
+  );
+  const perfList = document.getElementById("overview-perf-list");
+  clearNode(perfList);
+  appendMetricTile(perfList, "Pipeline Status", d.pipeline_status || "—");
+  appendMetricTile(perfList, "ETL Runtime", perf.elapsed_seconds != null ? `${perf.elapsed_seconds} s` : "—");
+  appendMetricTile(perfList, "Peak RSS Memory", perf.peak_rss_mb != null ? `${perf.peak_rss_mb} MB` : "—");
+  appendMetricTile(perfList, "SQLite DB Size", perf.db_size_mb != null ? `${perf.db_size_mb} MB` : "—");
+}
+
+function populateFormFromQuery(query) {
+  const q = query || {};
+  document.getElementById("q-diag").value = q.diagnosis_code || "";
+  document.getElementById("q-med-ing").value = q.medication_ingredient || "";
+  document.getElementById("q-med-code").value = q.medication_code || "";
+  document.getElementById("q-min-age").value = q.min_age_at_med_start != null ? String(q.min_age_at_med_start) : "";
+  document.getElementById("q-max-age").value = q.max_age_at_med_start != null ? String(q.max_age_at_med_start) : "";
+  document.getElementById("q-lab-code").value = q.lab_code || "";
+  document.getElementById("q-lab-unit").value = q.lab_unit || "";
+  document.getElementById("q-lab-op").value = q.lab_operator || "";
+  document.getElementById("q-lab-thr").value = q.lab_threshold != null ? String(q.lab_threshold) : "";
+  document.getElementById("q-temporal").value = q.temporal_relation || "";
+  syncDependentFields();
+}
+
+function syncDependentFields() {
+  const hasMed = Boolean(
+    document.getElementById("q-med-ing").value.trim() ||
+    document.getElementById("q-med-code").value.trim()
+  );
+  const hasLab = Boolean(document.getElementById("q-lab-code").value.trim());
+
+  const minAgeEl = document.getElementById("q-min-age");
+  const maxAgeEl = document.getElementById("q-max-age");
+  const tempEl = document.getElementById("q-temporal");
+  const unitEl = document.getElementById("q-lab-unit");
+  const opEl = document.getElementById("q-lab-op");
+  const thrEl = document.getElementById("q-lab-thr");
+
+  minAgeEl.disabled = !hasMed;
+  maxAgeEl.disabled = !hasMed;
+  if (!hasMed) {
+    minAgeEl.value = "";
+    maxAgeEl.value = "";
+  }
+
+  tempEl.disabled = !hasMed;
+  const afterOpt = tempEl.querySelector('option[value="after"]');
+  const beforeOpt = tempEl.querySelector('option[value="before"]');
+  if (afterOpt) afterOpt.disabled = !(hasMed && hasLab);
+  if (beforeOpt) beforeOpt.disabled = !(hasMed && hasLab);
+  if (!hasMed) {
+    tempEl.value = "";
+  } else if (!hasLab && (tempEl.value === "after" || tempEl.value === "before")) {
+    tempEl.value = "";
+  }
+
+  unitEl.disabled = !hasLab;
+  opEl.disabled = !hasLab;
+  thrEl.disabled = !hasLab;
+  if (!hasLab) {
+    unitEl.value = "";
+    opEl.value = "";
+    thrEl.value = "";
+  }
+
+  document.getElementById("med-dep-hint").textContent = hasMed
+    ? hasLab
+      ? "Age filters and relative observation timing are enabled."
+      : "Age filters are enabled. Add an observation code to enable 'after' or 'before' timing."
+    : "Enter a medication ingredient or code to enable age and timing filters.";
+
+  document.getElementById("lab-dep-hint").textContent = hasLab
+    ? "Unit and threshold filters are enabled. Supply operator and threshold together."
+    : "Enter an observation code to enable unit and threshold filters.";
+}
+
+function updatePresetSelectionUI() {
+  document.querySelectorAll(".preset-item").forEach((btn) => {
+    const selected = btn.dataset.presetId === state.selectedPresetId && !state.isCustomDirty;
+    btn.classList.toggle("is-selected", selected);
+    btn.setAttribute("aria-selected", selected ? "true" : "false");
+    const selBadge = btn.querySelector(".preset-selected-badge");
+    if (selBadge) selBadge.classList.toggle("is-hidden", !selected);
+  });
+  const modeBadge = document.getElementById("active-query-mode");
+  if (state.selectedPresetId && !state.isCustomDirty) {
+    setBadge(modeBadge, `Preset: ${state.selectedPresetId}`, "badge-accent");
+  } else {
+    setBadge(modeBadge, "Custom Query", "badge-neutral");
+  }
+}
+
+async function loadPresets() {
+  const list = document.getElementById("preset-list");
+  clearNode(list);
+  const res = await apiRequest("GET", "/api/presets");
+  if (!res.ok || !res.data || !Array.isArray(res.data.presets)) {
+    state.presets = [];
+    list.appendChild(el("p", "muted", "Presets are currently unavailable."));
+    return;
+  }
+  state.presets = res.data.presets;
+  for (const preset of state.presets) {
+    const btn = el("button", "preset-item");
+    btn.type = "button";
+    btn.role = "option";
+    btn.dataset.presetId = preset.id;
+    if (preset.id === "mandatory") btn.classList.add("is-mandatory");
+
+    const textWrap = el("div");
+    textWrap.appendChild(el("div", "preset-item-title", preset.title || preset.id));
+    textWrap.appendChild(el("div", "preset-item-desc", preset.description || ""));
+    btn.appendChild(textWrap);
+
+    const badgeWrap = el("div", "preset-badges");
+    if (preset.id === "mandatory") {
+      badgeWrap.appendChild(el("span", "badge badge-accent", "Mandatory"));
+    }
+    badgeWrap.appendChild(el("span", "badge badge-ok preset-selected-badge is-hidden", "Selected"));
+    btn.appendChild(badgeWrap);
+
+    btn.addEventListener("click", () => {
+      state.selectedPresetId = preset.id;
+      state.isCustomDirty = false;
+      populateFormFromQuery(preset.query);
+      updatePresetSelectionUI();
+      clearResearchResult();
+    });
+    list.appendChild(btn);
+  }
+  updatePresetSelectionUI();
+}
+
+async function loadQuality() {
+  const res = await apiRequest("GET", "/api/quality");
+  const kpiGrid = document.getElementById("quality-kpis");
+  clearNode(kpiGrid);
+  if (!res.ok || !res.data || res.data.status !== "ok") {
+    setBadge(document.getElementById("quality-recon-badge"), "Unavailable", "badge-warn");
+    fillTableBody(document.getElementById("quality-tables-body"), [], "Aggregate quality report unavailable.", 7);
+    fillTableBody(document.getElementById("unit-conversions-body"), [], "Unavailable.", 4);
+    fillTableBody(document.getElementById("unit-quarantines-body"), [], "Unavailable.", 4);
+    return;
+  }
+
+  const d = res.data;
+  const med = d.medication_normalization || {};
+  const lab = d.laboratory_normalization || {};
+
+  setBadge(
+    document.getElementById("quality-recon-badge"),
+    d.all_reconciled ? "All Reconciled" : "Check Tables",
+    d.all_reconciled ? "badge-ok" : "badge-warn"
+  );
+
+  kpiGrid.appendChild(makeKpiCard("Unit Conversions", formatNum(lab.total_unit_conversions), "Exact Decimal normalization"));
+  kpiGrid.appendChild(makeKpiCard("Quarantined Units", formatNum(lab.total_quarantined_units), "Excluded incompatible rows"));
+  kpiGrid.appendChild(makeKpiCard("Literal Null Unit Markers", formatNum(lab.total_sentinel_null_units), "Literal 'null' unit sentinels normalized to SQL NULL (not all blank/missing units)"));
+  kpiGrid.appendChild(makeKpiCard("Redacted Free-Text Observations", formatNum(lab.total_redacted_text_observations), "Non-allowlisted values cleared"));
+
+  const tRows = [];
+  for (const name of ["patients", "conditions", "medications", "observations"]) {
+    const t = d.tables && d.tables[name];
+    if (!t) continue;
+    tRows.push([
+      { text: READABLE_TABLE_NAMES[name] || name },
+      { text: formatNum(t.source_rows), className: "num" },
+      { text: formatNum(t.accepted_rows), className: "num" },
+      { text: formatNum(t.rejected_rows), className: "num" },
+      { text: formatNum(t.duplicate_rows_removed), className: "num" },
+      { text: formatNum(t.corrected_rows), className: "num" },
+      { text: t.reconciled ? "Yes" : "No" },
+    ]);
+  }
+  fillTableBody(document.getElementById("quality-tables-body"), tRows, "No table metrics found.", 7);
+
+  setBadge(
+    document.getElementById("med-coverage-badge"),
+    med.row_coverage_pct != null ? `${med.row_coverage_pct}% row coverage` : "—",
+    "badge-accent"
+  );
+  const medList = document.getElementById("med-coverage-list");
+  clearNode(medList);
+  appendKvRow(medList, "Mapped prescription rows", formatNum(med.mapped_rows));
+  appendKvRow(medList, "Ingredient-matched rows", formatNum(med.ingredient_match_rows));
+  appendKvRow(medList, "Unmapped rows (audited)", formatNum(med.unmapped_rows));
+  appendKvRow(medList, "Unique medication code coverage", med.code_coverage_pct != null ? `${med.code_coverage_pct}%` : "—");
+  appendKvRow(medList, "Mapped / unmapped unique codes", `${formatNum(med.distinct_mapped_codes)} / ${formatNum(med.distinct_unmapped_codes)}`);
+  appendKvRow(medList, "HbA1c flagged below 4.0% (unclipped)", formatNum(lab.hba1c_below_typical_range_flagged_count));
+
+  const convRows = (lab.unit_conversions || []).map((c) => [
+    { text: c.code || "—" },
+    { text: c.from_unit || "—" },
+    { text: c.to_unit || "—" },
+    { text: formatNum(c.row_count), className: "num" },
+  ]);
+  fillTableBody(document.getElementById("unit-conversions-body"), convRows, "No unit conversions recorded.", 4);
+
+  const qRows = (lab.quarantined_units || []).map((q) => [
+    { text: q.code || "—" },
+    { text: q.unit || "—" },
+    { text: q.reason_code || "—" },
+    { text: formatNum(q.row_count), className: "num" },
+  ]);
+  fillTableBody(document.getElementById("unit-quarantines-body"), qRows, "No quarantined units recorded.", 4);
+}
+
+function renderSafetyLab() {
+  const grid = document.getElementById("safety-grid");
+  clearNode(grid);
+  for (const test of SAFETY_TESTS) {
+    const card = el("div", "safety-card");
+    card.id = `safety-card-${test.id}`;
+
+    const head = el("div", "safety-card-head");
+    head.appendChild(el("h3", null, test.title));
+    const badge = el("span", "badge badge-neutral", "Not Run");
+    badge.id = `safety-badge-${test.id}`;
+    head.appendChild(badge);
+    card.appendChild(head);
+
+    card.appendChild(el("p", "safety-purpose", test.purpose));
+    card.appendChild(el("div", "safety-label", `Sanitized Request (${test.method} ${test.path})`));
+    card.appendChild(el("pre", "code-block", JSON.stringify(test.payload, null, 2)));
+
+    const runBtn = el("button", "btn btn-secondary btn-sm", "Run Test");
+    runBtn.type = "button";
+    runBtn.dataset.safetyTest = test.id;
+    runBtn.addEventListener("click", () => runSingleSafetyTest(test));
+    card.appendChild(runBtn);
+
+    const meta = el("div", "safety-meta", "Actual HTTP status: —");
+    meta.id = `safety-meta-${test.id}`;
+    card.appendChild(meta);
+
+    const respPre = el("pre", "code-block is-hidden");
+    respPre.id = `safety-resp-${test.id}`;
+    card.appendChild(respPre);
+
+    grid.appendChild(card);
+  }
+}
+
+async function runSingleSafetyTest(test) {
+  const badge = document.getElementById(`safety-badge-${test.id}`);
+  const meta = document.getElementById(`safety-meta-${test.id}`);
+  const respPre = document.getElementById(`safety-resp-${test.id}`);
+  const btn = document.querySelector(`[data-safety-test="${test.id}"]`);
+
+  if (btn) btn.disabled = true;
+  setBadge(badge, "Running...", "badge-neutral");
+  meta.textContent = "Actual HTTP status: sending...";
+
+  const resp = await apiRequest(test.method, test.path, test.payload);
+  const verdict = test.validate(resp);
+
+  setBadge(badge, verdict.passed ? "Passed" : "Failed", verdict.passed ? "badge-ok" : "badge-err");
+  meta.textContent = `Actual HTTP status: ${resp.status || "Network Error"} — ${verdict.note}`;
+  respPre.textContent = JSON.stringify(resp.data, null, 2);
+  respPre.classList.remove("is-hidden");
+
+  if (btn) btn.disabled = false;
+}
+
+async function runAllSafetyTests() {
+  if (state.safetyRunning) return;
+  state.safetyRunning = true;
+  const allBtn = document.getElementById("run-all-safety-btn");
+  allBtn.disabled = true;
+  try {
+    for (const test of SAFETY_TESTS) {
+      await runSingleSafetyTest(test);
+    }
+  } finally {
+    allBtn.disabled = false;
+    state.safetyRunning = false;
+  }
+}
+
+async function loadPrivacy() {
+  const res = await apiRequest("GET", "/api/privacy");
+  if (!res.ok || !res.data || res.data.status !== "ok") return;
+  const d = res.data;
+
+  setBadge(
+    document.getElementById("privacy-threshold-badge"),
+    `Minimum cohort: ${d.minimum_cohort_size}`,
+    "badge-accent"
+  );
+  document.getElementById("privacy-suppression-text").textContent = d.suppression_policy || "";
+  document.getElementById("privacy-pseudo-text").textContent = d.pseudonymization_policy || "";
+  document.getElementById("privacy-access-text").textContent = d.access_policy || "";
+
+  const fillList = (id, items, mapFn) => {
+    const node = document.getElementById(id);
+    clearNode(node);
+    for (const item of items || []) {
+      node.appendChild(el("li", null, mapFn ? mapFn(item) : item));
+    }
+  };
+  fillList("privacy-excluded-list", d.excluded_identifiers, (x) => READABLE_IDENTIFIER_LABELS[x] || x);
+  fillList("privacy-restricted-list", d.restricted_local_fields);
+  fillList("privacy-limitations-list", d.known_limitations);
+  fillList("privacy-mitigations-list", d.recommended_future_mitigations);
+}
+
+async function loadVerification() {
+  const res = await apiRequest("GET", "/api/verification");
+  const badge = document.getElementById("verify-status-badge");
+  const cards = document.getElementById("verify-cards");
+  const banner = document.getElementById("verify-agreement-banner");
+  clearNode(cards);
+
+  if (!res.ok || !res.data || res.data.status !== "ok") {
+    setBadge(badge, "Unavailable", "badge-warn");
+    banner.className = "banner banner-warn";
+    banner.textContent = "Independent verification report is not currently available.";
+    return;
+  }
+
+  const d = res.data;
+  const isCurrent = d.report_status === "current";
+  setBadge(
+    badge,
+    isCurrent ? "Verified (Current Warehouse)" : "Historical / Unverified",
+    isCurrent ? "badge-ok" : "badge-warn"
+  );
+
+  const makeVerifyCard = (title, section) => {
+    const c = el("div", "verify-card");
+    c.appendChild(el("h3", null, title));
+    if (!section || section.status !== "released") {
+      c.appendChild(el("div", "result-big", "Suppressed"));
+      c.appendChild(el("div", "result-unit", "Withheld under minimum cohort threshold (10)"));
+    } else {
+      c.appendChild(el("div", "result-big", formatNum(section.count)));
+      c.appendChild(el("div", "result-unit", "Distinct eligible patients"));
+    }
+    return c;
+  };
+  cards.appendChild(makeVerifyCard("Primary SQLite Warehouse", d.primary_sql));
+  cards.appendChild(makeVerifyCard("Independent Raw CSV Verifier", d.independent_raw_csv));
+
+  const agree = d.agreement && d.agreement.eligible_sets_agree;
+  if (agree === true && isCurrent) {
+    banner.className = "banner banner-ok";
+    banner.textContent = "Eligible patient sets agree exactly and are linked to the current warehouse run.";
+  } else if (agree === true) {
+    banner.className = "banner banner-warn";
+    banner.textContent = "Eligible patient sets agreed in a historical or unlinked report — re-run verification to link to the current warehouse.";
+  } else {
+    banner.className = "banner banner-error";
+    banner.textContent = "Verification agreement could not be confirmed for the current warehouse.";
+  }
+}
+
+function buildCustomQueryPayload() {
+  const payload = {};
+  const strField = (id, key) => {
+    const node = document.getElementById(id);
+    if (node.disabled) return;
+    const val = node.value.trim();
+    if (val) payload[key] = val;
+  };
+  strField("q-diag", "diagnosis_code");
+  strField("q-med-ing", "medication_ingredient");
+  strField("q-med-code", "medication_code");
+  strField("q-temporal", "temporal_relation");
+  strField("q-lab-code", "lab_code");
+  strField("q-lab-unit", "lab_unit");
+  strField("q-lab-op", "lab_operator");
+
+  const minAgeNode = document.getElementById("q-min-age");
+  if (!minAgeNode.disabled && minAgeNode.value.trim() !== "") {
+    payload.min_age_at_med_start = Number.parseInt(minAgeNode.value.trim(), 10);
+  }
+  const maxAgeNode = document.getElementById("q-max-age");
+  if (!maxAgeNode.disabled && maxAgeNode.value.trim() !== "") {
+    payload.max_age_at_med_start = Number.parseInt(maxAgeNode.value.trim(), 10);
+  }
+  const thrNode = document.getElementById("q-lab-thr");
+  if (!thrNode.disabled && thrNode.value.trim() !== "") {
+    payload.lab_threshold = Number.parseFloat(thrNode.value.trim());
+  }
+  return payload;
+}
+
+function switchView(viewId) {
+  const meta = VIEW_META[viewId];
+  if (!meta) return;
+  document.getElementById("view-title").textContent = meta.title;
+  document.getElementById("view-subtitle").textContent = meta.subtitle;
+
+  document.querySelectorAll(".nav-btn").forEach((b) => {
+    const active = b.dataset.view === viewId;
+    b.classList.toggle("is-active", active);
+    if (active) {
+      b.setAttribute("aria-current", "page");
+    } else {
+      b.removeAttribute("aria-current");
+    }
+  });
+  document.querySelectorAll(".view").forEach((s) => {
+    s.classList.toggle("is-active", s.id === `view-${viewId}`);
+  });
+}
+
+async function refreshAll() {
+  showAlert("");
+  await Promise.all([
+    loadHealth(),
+    loadOverview(),
+    loadPresets(),
+    loadQuality(),
+    loadPrivacy(),
+    loadVerification(),
+  ]);
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  renderSafetyLab();
+  syncDependentFields();
+
+  document.querySelectorAll(".nav-btn").forEach((btn) => {
+    btn.addEventListener("click", () => switchView(btn.dataset.view));
+  });
+
+  document.getElementById("refresh-btn").addEventListener("click", refreshAll);
+
+  document.getElementById("goto-research-btn").addEventListener("click", () => {
+    switchView("research");
+    const mand = state.presets.find((p) => p.id === "mandatory");
+    if (mand) {
+      state.selectedPresetId = mand.id;
+      state.isCustomDirty = false;
+      populateFormFromQuery(mand.query);
+      updatePresetSelectionUI();
+    }
+  });
+
+  document.getElementById("quick-mandatory-btn").addEventListener("click", async (ev) => {
+    const btn = ev.currentTarget;
+    if (btn.disabled) return;
+    btn.disabled = true;
+    const slot = document.getElementById("quick-mandatory-result");
+    const statusBadge = document.getElementById("overview-mandatory-status");
+    setLoadingPanel(slot, statusBadge, "Executing mandatory query...");
+    const r = await apiRequest("POST", "/api/research/preset", { preset: "mandatory" });
+    renderResearchResult(slot, r, statusBadge);
+    btn.disabled = false;
+  });
+
+  // Track edits to clear stale results and disable incompatible fields.
+  const form = document.getElementById("custom-query-form");
+  form.querySelectorAll("input, select").forEach((input) => {
+    const onChange = () => {
+      state.isCustomDirty = true;
+      syncDependentFields();
+      updatePresetSelectionUI();
+      clearResearchResult();
+    };
+    input.addEventListener("input", onChange);
+    input.addEventListener("change", onChange);
+  });
+
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const btn = document.getElementById("run-custom-btn");
+    if (btn.disabled) return;
+
+    const token = ++state.activeQueryToken;
+    const badge = document.getElementById("research-result-badge");
+    const out = document.getElementById("research-result-box");
+    out.className = "";
+    btn.disabled = true;
+    setLoadingPanel(out, badge, "Running cohort query...");
+
+    const r =
+      state.selectedPresetId && !state.isCustomDirty
+        ? await apiRequest("POST", "/api/research/preset", { preset: state.selectedPresetId })
+        : await apiRequest("POST", "/api/research/query", buildCustomQueryPayload());
+
+    if (token === state.activeQueryToken) {
+      renderResearchResult(out, r, badge);
+    }
+    btn.disabled = false;
+  });
+
+  document.getElementById("clear-query-btn").addEventListener("click", () => {
+    state.selectedPresetId = null;
+    state.isCustomDirty = false;
+    form.reset();
+    syncDependentFields();
+    updatePresetSelectionUI();
+    clearResearchResult();
+  });
+
+  document.getElementById("run-all-safety-btn").addEventListener("click", runAllSafetyTests);
+  document.getElementById("reset-safety-btn").addEventListener("click", renderSafetyLab);
+
+  refreshAll();
+});

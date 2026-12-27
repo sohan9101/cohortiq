@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CohortIQ — Clinical Intelligence &amp; Privacy Workbench</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Primary navigation">
+      <div class="brand">
+        <img src="/static/favicon.svg" alt="CohortIQ logo" class="brand-logo" width="32" height="32">
+        <div>
+          <div class="brand-name">CohortIQ</div>
+          <div class="brand-sub">Privacy-First Research</div>
+        </div>
+      </div>
+
+      <nav class="nav" id="main-nav" aria-label="Dashboard sections">
+        <button type="button" class="nav-btn is-active" data-view="overview" aria-current="page">
+          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <rect x="2.5" y="2.5" width="6.5" height="6.5" rx="1.5" stroke="currentColor" stroke-width="1.6"/>
+            <rect x="11" y="2.5" width="6.5" height="4.5" rx="1.5" stroke="currentColor" stroke-width="1.6"/>
+            <rect x="11" y="9" width="6.5" height="8.5" rx="1.5" stroke="currentColor" stroke-width="1.6"/>
+            <rect x="2.5" y="11" width="6.5" height="6.5" rx="1.5" stroke="currentColor" stroke-width="1.6"/>
+          </svg>
+          <span>Overview</span>
+        </button>
+
+        <button type="button" class="nav-btn" data-view="research">
+          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M7.5 3h5M8.5 3v4.2L4.2 14.8a1.5 1.5 0 0 0 1.3 2.2h9a1.5 1.5 0 0 0 1.3-2.2l-4.3-7.6V3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M6.4 13h7.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+          <span>Research Lab</span>
+        </button>
+
+        <button type="button" class="nav-btn" data-view="quality">
+          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <ellipse cx="10" cy="5" rx="6.5" ry="2.5" stroke="currentColor" stroke-width="1.6"/>
+            <path d="M3.5 5v5c0 1.38 2.91 2.5 6.5 2.5s6.5-1.12 6.5-2.5V5M3.5 10v5c0 1.38 2.91 2.5 6.5 2.5s6.5-1.12 6.5-2.5v-5" stroke="currentColor" stroke-width="1.6"/>
+          </svg>
+          <span>Data Quality</span>
+        </button>
+
+        <button type="button" class="nav-btn" data-view="privacy">
+          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M10 2.5L16.5 5.2v4.6c0 4-2.8 7-6.5 8-3.7-1-6.5-4-6.5-8V5.2L10 2.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M7.3 10.2l1.8 1.8 3.6-3.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Privacy &amp; Safety</span>
+        </button>
+
+        <button type="button" class="nav-btn" data-view="verification">
+          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M3.5 6h9M3.5 10h6M3.5 14h4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M11 13.5l2 2 4-4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Verification</span>
+        </button>
+
+        <button type="button" class="nav-btn" data-view="docs">
+          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M5 2.8h7.5L16 6.3v10.9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V3.8a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M7 10h6M7 13.5h4.5M12 2.8V6.5h3.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Documentation</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="status-pill" id="health-pill" role="status" aria-live="polite">
+          <span class="status-dot" id="health-dot"></span>
+          <span id="health-label">Checking warehouse...</span>
+        </div>
+        <div class="sidebar-meta">Loopback demo · Minimum cohort: 10</div>
+      </div>
+    </aside>
+
+    <main class="content">
+      <header class="topbar">
+        <div>
+          <h1 id="view-title">Clinical Intelligence Overview</h1>
+          <p class="topbar-sub" id="view-subtitle">Explore clinical data. Discover cohorts. Preserve privacy.</p>
+        </div>
+        <button type="button" class="btn btn-secondary" id="refresh-btn">Refresh Data</button>
+      </header>
+
+      <div class="banner banner-error is-hidden" id="global-alert" role="alert" aria-live="assertive"></div>
+
+      <!-- OVERVIEW -->
+      <section class="view is-active" id="view-overview" aria-labelledby="view-title">
+        <div class="kpi-grid" id="overview-kpis" aria-live="polite"></div>
+
+        <article class="card featured-card">
+          <div class="featured-layout">
+            <div class="featured-copy">
+              <div class="featured-eyebrow">
+                <span class="badge badge-accent">Mandatory Research Question</span>
+                <span class="badge badge-neutral" id="overview-mandatory-status">Ready</span>
+              </div>
+              <h2>Post-Initiation HbA1c &gt; 5.7% in Adult T2D Metformin Patients</h2>
+              <p class="featured-question">How many patients aged 18 or over when they started metformin, with type 2 diabetes (SNOMED 44054006), had at least one HbA1c (LOINC 4548-4, %) strictly above 5.7% after their first metformin calendar date?</p>
+              <div class="action-row">
+                <button type="button" class="btn btn-primary" id="quick-mandatory-btn">Run Live Query</button>
+                <button type="button" class="btn btn-secondary" id="goto-research-btn">Open in Research Lab</button>
+              </div>
+            </div>
+            <div class="featured-result" id="quick-mandatory-result" aria-live="polite">
+              <div class="result-placeholder">
+                <div class="result-placeholder-label">Live API Result</div>
+                <p>Click <strong>Run Live Query</strong> to execute against the read-only SQLite warehouse.</p>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <div class="two-col">
+          <article class="card">
+            <div class="card-head">
+              <h2>Source-to-Warehouse Reconciliation</h2>
+              <span class="badge" id="overview-recon-badge">Loading</span>
+            </div>
+            <p class="muted"><strong>Reconciliation rule:</strong> Source records = accepted + rejected/quarantined + exact duplicates. Corrected records are shown separately as a subset of accepted records.</p>
+            <div class="chart-box" id="recon-chart"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h2>Accepted Clinical Event Rows</h2>
+              <span class="badge badge-neutral">Event Rows ≠ Patients</span>
+            </div>
+            <p class="muted" id="overview-counts-note">Accepted event records represent individual clinical entries, not distinct patient counts.</p>
+            <div class="chart-box" id="records-chart"></div>
+          </article>
+        </div>
+
+        <article class="card">
+          <div class="card-head">
+            <h2>Pipeline Performance &amp; Storage</h2>
+            <span class="badge badge-neutral" id="overview-schema-badge">Schema</span>
+          </div>
+          <dl class="metric-grid" id="overview-perf-list"></dl>
+        </article>
+      </section>
+
+      <!-- RESEARCH LAB -->
+      <section class="view" id="view-research" aria-labelledby="view-title">
+        <div class="lab-layout">
+          <div class="lab-left">
+            <article class="card">
+              <div class="card-head">
+                <h2>Research Presets</h2>
+                <span class="badge badge-neutral">Select to populate filters</span>
+              </div>
+              <p class="muted">Choose a preset definition loaded from the API to inspect, run, or modify below.</p>
+              <div class="preset-list" id="preset-list" role="listbox" aria-label="Research query presets"></div>
+            </article>
+
+            <article class="card">
+              <div class="card-head">
+                <h2>Cohort Query Builder</h2>
+                <span class="badge badge-neutral" id="active-query-mode">Custom Query</span>
+              </div>
+              <form id="custom-query-form" class="query-form" novalidate>
+                <fieldset class="form-section">
+                  <legend>Clinical Criteria (at least one required)</legend>
+                  <div class="form-grid">
+                    <div class="field">
+                      <label for="q-diag">Diagnosis Code (SNOMED)</label>
+                      <input type="text" id="q-diag" placeholder="e.g. 44054006" autocomplete="off">
+                    </div>
+                    <div class="field">
+                      <label for="q-med-ing">Medication Ingredient</label>
+                      <input type="text" id="q-med-ing" placeholder="e.g. metformin" autocomplete="off">
+                    </div>
+                    <div class="field">
+                      <label for="q-med-code">Medication Code (RxNorm)</label>
+                      <input type="text" id="q-med-code" placeholder="optional, e.g. 860975" autocomplete="off">
+                    </div>
+                    <div class="field">
+                      <label for="q-lab-code">Observation / Lab Code (LOINC)</label>
+                      <input type="text" id="q-lab-code" placeholder="e.g. 4548-4" autocomplete="off">
+                    </div>
+                  </div>
+                </fieldset>
+
+                <fieldset class="form-section">
+                  <legend>Age &amp; Medication Timing</legend>
+                  <div class="form-grid">
+                    <div class="field">
+                      <label for="q-min-age">Min Age at First Med Start</label>
+                      <input type="number" id="q-min-age" min="0" max="150" placeholder="e.g. 18">
+                    </div>
+                    <div class="field">
+                      <label for="q-max-age">Max Age at First Med Start</label>
+                      <input type="number" id="q-max-age" min="0" max="150" placeholder="optional">
+                    </div>
+                    <div class="field field-span-2">
+                      <label for="q-temporal">Observation Timing Relative to First Medication Date</label>
+                      <select id="q-temporal">
+                        <option value="">Not specified</option>
+                        <option value="after">Strictly after earliest medication start date</option>
+                        <option value="before">Strictly before earliest medication start date</option>
+                        <option value="any">Any calendar date (requires medication criterion)</option>
+                      </select>
+                    </div>
+                  </div>
+                  <p class="field-note" id="med-dep-hint">Enter a medication ingredient or code to enable age and timing filters.</p>
+                </fieldset>
+
+                <fieldset class="form-section">
+                  <legend>Observation Value Filter</legend>
+                  <div class="form-grid">
+                    <div class="field">
+                      <label for="q-lab-unit">Standardized Unit</label>
+                      <input type="text" id="q-lab-unit" placeholder="e.g. %" autocomplete="off">
+                    </div>
+                    <div class="field">
+                      <label for="q-lab-op">Comparison Operator</label>
+                      <select id="q-lab-op">
+                        <option value="">No value comparison</option>
+                        <option value=">">&gt; (strictly greater)</option>
+                        <option value=">=">&gt;= (greater or equal)</option>
+                        <option value="<">&lt; (strictly less)</option>
+                        <option value="<=">&lt;= (less or equal)</option>
+                        <option value="=">= (equal)</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="q-lab-thr">Numeric Threshold</label>
+                      <input type="number" id="q-lab-thr" step="any" placeholder="e.g. 5.7">
+                    </div>
+                  </div>
+                  <p class="field-note" id="lab-dep-hint">Enter an observation code to enable unit and threshold filters.</p>
+                </fieldset>
+
+                <div class="action-row">
+                  <button type="submit" class="btn btn-primary" id="run-custom-btn">Run Cohort Query</button>
+                  <button type="button" class="btn btn-secondary" id="clear-query-btn">Reset Form</button>
+                </div>
+                <p class="form-hint">Individual-targeting fields (patient IDs, names, exact birth dates) and raw SQL are blocked server-side. Editing any filter clears stale results automatically.</p>
+              </form>
+            </article>
+          </div>
+
+          <div class="lab-right">
+            <article class="card sticky-result">
+              <div class="card-head">
+                <h2>Research Result</h2>
+                <span class="badge badge-neutral" id="research-result-badge">Ready</span>
+              </div>
+              <div id="research-result-box" class="result-empty" aria-live="polite">
+                Select a preset or build a custom query, then run it to view the privacy-guarded distinct patient count.
+              </div>
+              <div class="policy-mini">
+                <h3>Privacy Safeguards Applied</h3>
+                <ul class="bullet-list">
+                  <li>Counts distinct eligible patients only (never event rows).</li>
+                  <li>Cohorts below <strong>10 patients</strong> return a generic suppressed response whose body omits execution timing metadata.</li>
+                  <li>Unrecognized custom codes are described generically to prevent echoing identifying strings.</li>
+                  <li>Read-only SQLite execution using parameterized SQL only.</li>
+                </ul>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- DATA QUALITY -->
+      <section class="view" id="view-quality" aria-labelledby="view-title">
+        <div class="kpi-grid" id="quality-kpis"></div>
+
+        <article class="card">
+          <div class="card-head">
+            <h2>Table Reconciliation Summary</h2>
+            <span class="badge" id="quality-recon-badge">Loading</span>
+          </div>
+          <p class="muted"><strong>Exact accounting equation:</strong> Source rows = Accepted rows + Rejected/Quarantined rows + Duplicate rows removed. Corrected rows (such as normalized medication stop dates, converted lab units, sentinel unit markers, and redacted free text) are a <strong>subset of Accepted rows</strong>, not an additional category.</p>
+          <div class="table-wrap" tabindex="0" aria-label="Scrollable table reconciliation summary">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Dataset Table</th>
+                  <th class="num">Source Rows</th>
+                  <th class="num">Accepted Rows</th>
+                  <th class="num">Rejected / Quarantined</th>
+                  <th class="num">Duplicates Removed</th>
+                  <th class="num">Corrected (subset)</th>
+                  <th>Reconciled</th>
+                </tr>
+              </thead>
+              <tbody id="quality-tables-body"></tbody>
+            </table>
+          </div>
+          <p class="table-footnote">Operational reconciliation counts above track clinical event rows across tables (distinct patient counts are reported separately under disclosure control).</p>
+        </article>
+
+        <div class="two-col">
+          <article class="card">
+            <div class="card-head">
+              <h2>Medication Terminology Coverage</h2>
+              <span class="badge badge-accent" id="med-coverage-badge">-</span>
+            </div>
+            <dl class="metric-list" id="med-coverage-list"></dl>
+            <p class="table-footnote"><strong>Why row coverage differs from code coverage:</strong> High-volume chronic prescriptions (e.g., cardiovascular and diabetes drugs) are mapped, while a smaller tail of low-volume codes (brand-only contraceptive packs, vitamin/supplement formulations, and multi-ingredient combinations) remain explicitly unmapped rather than guessed.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h2>Standardized Unit Conversions</h2>
+              <span class="badge badge-neutral">Exact Decimal</span>
+            </div>
+            <div class="table-wrap" tabindex="0" aria-label="Scrollable unit conversions table">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>LOINC Code</th>
+                    <th>Original Unit</th>
+                    <th>Standard Unit</th>
+                    <th class="num">Rows</th>
+                  </tr>
+                </thead>
+                <tbody id="unit-conversions-body"></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+
+        <article class="card">
+          <div class="card-head">
+            <h2>Quarantined Incompatible Measurements</h2>
+            <span class="badge badge-warn">Excluded from analytical queries</span>
+          </div>
+          <p class="muted"><strong>Why incompatible eGFR units are quarantined:</strong> Unnormalized <code>mL/min</code> measurements cannot be equated with body-surface-area-indexed <code>mL/min/{1.73_m2}</code> without patient BSA data. Quarantining prevents silent clinical misinterpretation while preserving full row-level reconciliation.</p>
+          <div class="table-wrap" tabindex="0" aria-label="Scrollable quarantined units table">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>LOINC Code</th>
+                  <th>Observed Unit</th>
+                  <th>Reason</th>
+                  <th class="num">Rows</th>
+                </tr>
+              </thead>
+              <tbody id="unit-quarantines-body"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- PRIVACY & SAFETY -->
+      <section class="view" id="view-privacy" aria-labelledby="view-title">
+        <article class="card">
+          <div class="card-head">
+            <h2>Interactive Privacy Defense Simulator</h2>
+            <div class="head-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="run-all-safety-btn">Run All 4 Tests</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="reset-safety-btn">Reset</button>
+            </div>
+          </div>
+          <p class="muted">Run four predefined, harmless safety checks live against the actual local REST API. Outcomes are validated directly from real HTTP status codes and response payloads — never hardcoded. This is not an arbitrary attack console.</p>
+          <div class="safety-grid" id="safety-grid"></div>
+        </article>
+
+        <div class="two-col">
+          <article class="card">
+            <div class="card-head">
+              <h2>Cohort Disclosure Control</h2>
+              <span class="badge badge-accent" id="privacy-threshold-badge">Minimum cohort: -</span>
+            </div>
+            <p id="privacy-suppression-text" class="prose"></p>
+            <p class="prose note-emphasis">Suppressed response bodies omit timing metadata, but actual HTTP response timing side channels remain possible on a local server.</p>
+            <h3>Pseudonymization Policy</h3>
+            <p id="privacy-pseudo-text" class="prose"></p>
+            <h3>Access Policy</h3>
+            <p id="privacy-access-text" class="prose"></p>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h2>Identifier Minimization</h2>
+              <span class="badge badge-ok">Allowlisted Schema</span>
+            </div>
+            <h3>Excluded Source Identifiers</h3>
+            <ul class="chip-list" id="privacy-excluded-list"></ul>
+            <h3>Restricted Local Warehouse Fields</h3>
+            <ul class="bullet-list" id="privacy-restricted-list"></ul>
+          </article>
+        </div>
+
+        <div class="two-col">
+          <article class="card">
+            <div class="card-head">
+              <h2>Known Limitations &amp; Threats</h2>
+              <span class="badge badge-warn">Not Compliance-Certified</span>
+            </div>
+            <ul class="bullet-list" id="privacy-limitations-list"></ul>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h2>Recommended Future Mitigations</h2>
+              <span class="badge badge-neutral">Production Roadmap</span>
+            </div>
+            <ul class="bullet-list" id="privacy-mitigations-list"></ul>
+          </article>
+        </div>
+      </section>
+
+      <!-- VERIFICATION -->
+      <section class="view" id="view-verification" aria-labelledby="view-title">
+        <article class="card">
+          <div class="card-head">
+            <h2>Mandatory Query Independent Verification</h2>
+            <span class="badge" id="verify-status-badge">Loading</span>
+          </div>
+          <p class="muted"><strong>Scope:</strong> Independent raw-CSV verification applies specifically to the <strong>mandatory research question</strong> (adult T2D metformin patients with HbA1c &gt; 5.7% strictly after initiation). Arbitrary custom queries are validated by the parameterized SQL engine and automated tests, not individually re-scanned against raw CSVs.</p>
+          <div class="verify-grid" id="verify-cards"></div>
+          <div id="verify-agreement-banner" class="banner" role="status" aria-live="polite"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h2>Dual-Path Verification Methodology</h2>
+            <span class="badge badge-neutral">Set-Level Agreement</span>
+          </div>
+          <div class="diagram-wrap" tabindex="0" aria-label="Dual-path verification methodology diagram">
+            <svg viewBox="0 0 820 210" class="diagram-svg" role="img" aria-labelledby="verify-diag-title verify-diag-desc">
+              <title id="verify-diag-title">Dual-Path Independent Verification Flow</title>
+              <desc id="verify-diag-desc">Raw clinical CSV files feed both the normalized SQLite warehouse SQL engine and an isolated Python streaming verifier. Both outputs are compared at the internal eligible patient-set level without exposing identifiers.</desc>
+
+              <rect x="14" y="68" width="168" height="74" rx="10" fill="#0f2137"/>
+              <text x="98" y="99" fill="#ffffff" font-size="13.5" font-weight="700" text-anchor="middle">Raw Clinical CSVs</text>
+              <text x="98" y="119" fill="#cbd5e1" font-size="11.5" text-anchor="middle">4 synthetic datasets</text>
+
+              <path d="M182 90 L248 52" stroke="#0d9488" stroke-width="2.2" fill="none"/>
+              <polygon points="252,50 242,49 246,57" fill="#0d9488"/>
+              <path d="M182 120 L248 158" stroke="#2563eb" stroke-width="2.2" fill="none"/>
+              <polygon points="252,160 246,153 242,161" fill="#2563eb"/>
+
+              <rect x="256" y="18" width="246" height="68" rx="10" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.6"/>
+              <text x="379" y="47" fill="#0f172a" font-size="13" font-weight="700" text-anchor="middle">Normalized SQLite Warehouse</text>
+              <text x="379" y="67" fill="#475569" font-size="11.5" text-anchor="middle">Parameterized SQL cohort engine</text>
+
+              <rect x="256" y="124" width="246" height="68" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+              <text x="379" y="153" fill="#0f172a" font-size="13" font-weight="700" text-anchor="middle">Independent Python Verifier</text>
+              <text x="379" y="173" fill="#475569" font-size="11.5" text-anchor="middle">Isolated stdlib streaming CSV scan</text>
+
+              <path d="M502 52 L568 90" stroke="#0d9488" stroke-width="2.2" fill="none"/>
+              <polygon points="572,92 566,85 562,93" fill="#0d9488"/>
+              <path d="M502 158 L568 120" stroke="#2563eb" stroke-width="2.2" fill="none"/>
+              <polygon points="572,118 562,117 566,125" fill="#2563eb"/>
+
+              <rect x="576" y="62" width="230" height="86" rx="10" fill="#f8fafc" stroke="#64748b" stroke-width="1.6"/>
+              <text x="691" y="92" fill="#0f172a" font-size="13" font-weight="700" text-anchor="middle">Internal Set Comparison</text>
+              <text x="691" y="112" fill="#475569" font-size="11.5" text-anchor="middle">Run-linked exact set equality</text>
+              <text x="691" y="130" fill="#0f766e" font-size="11" font-weight="600" text-anchor="middle">No IDs or small diffs exposed</text>
+            </svg>
+          </div>
+          <p class="prose"><strong>Why set agreement beats matching counts alone:</strong> Two buggy queries could accidentally include different patients yet return the same numeric total. Comparing the exact eligible pseudonymized sets internally proves both implementations selected the identical cohort, while emitting only a privacy-safe boolean agreement flag and threshold-gated counts.</p>
+        </article>
+      </section>
+
+      <!-- DOCUMENTATION -->
+      <section class="view" id="view-docs" aria-labelledby="view-title">
+        <article class="card">
+          <div class="card-head">
+            <h2>End-to-End Architecture</h2>
+            <span class="badge badge-neutral">Python 3.11 · Zero Runtime Dependencies</span>
+          </div>
+          <div class="diagram-wrap" tabindex="0" aria-label="CohortIQ end-to-end architecture diagram">
+            <svg viewBox="0 0 920 112" class="diagram-svg" role="img" aria-labelledby="arch-diag-title arch-diag-desc">
+              <title id="arch-diag-title">CohortIQ Platform Architecture</title>
+              <desc id="arch-diag-desc">Pipeline flow from clinical CSV sources through ETL and normalization, privacy-protected SQLite warehouse, clinical research engine, privacy guard, REST API, and CohortIQ dashboard.</desc>
+
+              <rect x="6" y="24" width="110" height="64" rx="9" fill="#0f2137"/>
+              <text x="61" y="52" fill="#fff" font-size="11.5" font-weight="700" text-anchor="middle">Clinical CSV</text>
+              <text x="61" y="69" fill="#cbd5e1" font-size="10.5" text-anchor="middle">Sources</text>
+
+              <path d="M116 56 L132 56" stroke="#64748b" stroke-width="2"/>
+              <polygon points="136,56 129,52 129,60" fill="#64748b"/>
+
+              <rect x="138" y="24" width="116" height="64" rx="9" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.4"/>
+              <text x="196" y="52" fill="#0f172a" font-size="11.5" font-weight="700" text-anchor="middle">ETL &amp;</text>
+              <text x="196" y="69" fill="#475569" font-size="10.5" text-anchor="middle">Normalization</text>
+
+              <path d="M254 56 L270 56" stroke="#64748b" stroke-width="2"/>
+              <polygon points="274,56 267,52 267,60" fill="#64748b"/>
+
+              <rect x="276" y="24" width="124" height="64" rx="9" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.5"/>
+              <text x="338" y="52" fill="#0f172a" font-size="11.5" font-weight="700" text-anchor="middle">SQLite</text>
+              <text x="338" y="69" fill="#0f766e" font-size="10.5" text-anchor="middle">Warehouse</text>
+
+              <path d="M400 56 L416 56" stroke="#64748b" stroke-width="2"/>
+              <polygon points="420,56 413,52 413,60" fill="#64748b"/>
+
+              <rect x="422" y="24" width="116" height="64" rx="9" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.4"/>
+              <text x="480" y="52" fill="#0f172a" font-size="11.5" font-weight="700" text-anchor="middle">Research</text>
+              <text x="480" y="69" fill="#475569" font-size="10.5" text-anchor="middle">Query Engine</text>
+
+              <path d="M538 56 L554 56" stroke="#64748b" stroke-width="2"/>
+              <polygon points="558,56 551,52 551,60" fill="#64748b"/>
+
+              <rect x="560" y="24" width="106" height="64" rx="9" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+              <text x="613" y="52" fill="#92400e" font-size="11.5" font-weight="700" text-anchor="middle">Privacy</text>
+              <text x="613" y="69" fill="#92400e" font-size="10.5" text-anchor="middle">Guard (k≥10)</text>
+
+              <path d="M666 56 L682 56" stroke="#64748b" stroke-width="2"/>
+              <polygon points="686,56 679,52 679,60" fill="#64748b"/>
+
+              <rect x="688" y="24" width="104" height="64" rx="9" fill="#eff6ff" stroke="#2563eb" stroke-width="1.4"/>
+              <text x="740" y="52" fill="#0f172a" font-size="11.5" font-weight="700" text-anchor="middle">Loopback</text>
+              <text x="740" y="69" fill="#1d4ed8" font-size="10.5" text-anchor="middle">REST API</text>
+
+              <path d="M792 56 L808 56" stroke="#64748b" stroke-width="2"/>
+              <polygon points="812,56 805,52 805,60" fill="#64748b"/>
+
+              <rect x="814" y="24" width="100" height="64" rx="9" fill="#0d9488"/>
+              <text x="864" y="52" fill="#fff" font-size="11.5" font-weight="700" text-anchor="middle">CohortIQ</text>
+              <text x="864" y="69" fill="#ccfbf1" font-size="10.5" text-anchor="middle">Dashboard</text>
+            </svg>
+          </div>
+        </article>
+
+        <div class="two-col">
+          <article class="card">
+            <h2>Mandatory Research Rules</h2>
+            <ul class="bullet-list">
+              <li>Type 2 diabetes: SNOMED code <code>44054006</code> on any calendar date.</li>
+              <li>Metformin exposure: normalized metformin prescriptions, including validated combination products.</li>
+              <li>First metformin date: earliest valid literal <code>START</code> calendar date across all metformin rows, computed before age filtering.</li>
+              <li>Age policy: exact calendar-aware age &ge; 18 on first metformin date (no <code>/365</code> or <code>/365.25</code>; leap-day Feb 29 birthdays advance on March 1 in non-leap years).</li>
+              <li>HbA1c observation: LOINC <code>4548-4</code>, standardized unit <code>%</code>, strictly <code>&gt; 5.7</code>, strictly later calendar date than first metformin date.</li>
+              <li>Counting &amp; privacy: distinct patients only; cohorts below 10 return an identical suppressed response.</li>
+            </ul>
+          </article>
+
+          <article class="card">
+            <h2>Reproducibility Commands</h2>
+            <p class="muted">All commands run from the repository root using the local Python 3.11 virtual environment:</p>
+            <pre class="code-block">python scripts/profile_data.py --data-dir data/raw --output-dir reports
+python scripts/run_pipeline.py --data-dir data/raw --db-path data/processed/cohortiq.db
+python scripts/run_research.py --db-path data/processed/cohortiq.db --preset mandatory --explain-plan
+python scripts/run_research.py --db-path data/processed/cohortiq.db --verify-independent --raw-dir data/raw --output-json reports/research_verification.json
+python scripts/run_server.py --db-path data/processed/cohortiq.db --host 127.0.0.1 --port 8000
+python -m unittest discover -s tests -v</pre>
+            <p class="table-footnote"><strong>Disclaimer:</strong> Local loopback hackathon demonstration only — does not claim HIPAA, GDPR, or production healthcare compliance.</p>
+          </article>
+        </div>
+
+        <article class="card">
+          <h2>Local REST API Endpoints</h2>
+          <div class="table-wrap" tabindex="0" aria-label="Scrollable API endpoints table">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Method</th>
+                  <th>Endpoint</th>
+                  <th>Description</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><code>GET</code></td><td><code>/api/health</code></td><td>Warehouse readiness and schema compatibility (HTTP 503 if unavailable).</td></tr>
+                <tr><td><code>GET</code></td><td><code>/api/overview</code></td><td>Aggregate reconciliation record counts and threshold-gated patient count.</td></tr>
+                <tr><td><code>GET</code></td><td><code>/api/presets</code></td><td>Preset identifiers, titles, descriptions, and definitions (no cached counts).</td></tr>
+                <tr><td><code>POST</code></td><td><code>/api/research/preset</code></td><td>Execute a validated preset through the centralized privacy guard.</td></tr>
+                <tr><td><code>POST</code></td><td><code>/api/research/query</code></td><td>Execute a parameterized custom cohort query (no arbitrary SQL or PII filters).</td></tr>
+                <tr><td><code>GET</code></td><td><code>/api/quality</code></td><td>Allowlisted ETL reconciliation, normalization, and quarantine summaries.</td></tr>
+                <tr><td><code>GET</code></td><td><code>/api/privacy</code></td><td>Privacy threshold, pseudonymization policy, threats, and mitigations.</td></tr>
+                <tr><td><code>GET</code></td><td><code>/api/verification</code></td><td>Run-linked independent verification summary with disclosure controls.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

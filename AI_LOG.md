@@ -180,6 +180,66 @@ All 13 diagnostics in `src/cohortiq/profiler.py` originated from the obsolete Du
 4. **Exact same-origin port enforcement:** Updated `validate_host_header()`, `validate_origin_header()`, and `CohortIQRequestHandler._check_host_and_origin()` to enforce exact loopback host and server port match.
 5. **Regression tests:** Added tests for missing/mismatched/matching `warehouse_run_id`, unrecognized custom query explanation non-echo, unapproved `.css` asset blocking, wrong-port `Host`, wrong-port `Origin`, cross-host loopback `Origin`, and exact matching same-origin `Origin`. All **43/43 tests pass** (`14.199 s`).
 
+---
+
+## Phase 4: Local Research Dashboard (2026-12-27)
+
+### Work Performed
+- Created zero-dependency, CSP-safe frontend inside `src/cohortiq/dashboard/static/` matching the existing approved static asset manifest (`index.html`, `app.css`, `app.js`, `favicon.svg`) — zero external CDNs, zero inline scripts/styles, zero `innerHTML` mutations, and pure SVG bar charts built via `createElementNS`.
+- Implemented all six views driven 100% by live API calls (zero hardcoded metrics or answers):
+  1. **Overview** — KPI cards, source-to-warehouse reconciliation SVG chart, accepted event-row SVG chart (explicitly labeled rows ≠ patients), quick mandatory query runner, and pipeline runtime/memory/DB size panel.
+  2. **Research Lab** — Live preset cards (`GET /api/presets`, `POST /api/research/preset`) and validated custom cohort builder (`POST /api/research/query`) with clear released/suppressed/error states.
+  3. **Data Quality** — Table reconciliation summary, medication coverage, unit conversions, quarantined incompatible units, and lab normalization KPIs.
+  4. **Privacy & Safety** — Disclosure threshold (`k >= 10`), pseudonymization note, excluded identifiers, restricted local fields, known limitations (differencing & timing side channels, non-compliance disclaimer), and future mitigations.
+  5. **Verification** — Run-linkage badge (`current` vs `historical_or_unverified`), threshold-gated Primary SQL vs Independent Raw CSV cards, and agreement banner.
+  6. **Documentation** — Mandatory research rules, calendar-aware age & March 1 leap-day policy, architecture stack, and API reference table.
+- Minimal backend integration only: defaulted `--static-dir` in `scripts/run_server.py` to `src/cohortiq/dashboard/static` and updated `GET /` in `src/cohortiq/api/server.py` to serve approved `index.html` (with safe fallback to `ROOT_HTML` if absent).
+- Added dashboard static-asset & CSP/hygiene assertions to `tests/test_api.py`. All **43/43 tests pass** (`8.134 s`).
+- Verified live Windows MIME types (`text/html`, `text/css`, `application/javascript`, `image/svg+xml`) and static hygiene (`STATIC_HYGIENE_OK`).
+- Phase 4 changes are **uncommitted** awaiting review.
+
+---
+
+## Phase 4.1: Final UI/UX Refinement and Interactive Safety Lab (2026-12-27)
+
+### Refinements Applied (Static Assets Only — Zero Backend Changes)
+- Modified `src/cohortiq/dashboard/static/index.html`, `app.css`, and `app.js` (reusing exact manifest `index.html`, `app.css`, `app.js`, `favicon.svg`; zero new dependencies, zero inline scripts/styles, zero `innerHTML`).
+- **Global UI:** Added locally defined inline SVG navigation icons, active left-border indicator, visible `:focus-visible` outlines, `@media (prefers-reduced-motion: reduce)`, `aria-live` status regions, tighter vertical spacing, and readable non-internal terminology.
+- **Overview:** Renamed to *Clinical Intelligence Overview* (*"Explore clinical data. Discover cohorts. Preserve privacy."*). Reordered to KPI cards → featured above-the-fold Mandatory Research Question card (`Run Live Query` + `Open in Research Lab`, live API execution, never hardcoded) → reconciliation & event-row SVG charts (distinguishing `Corrected` as an indented subset bar of `Accepted`) → Pipeline Performance & Storage grid. Verification KPI shows `Verified` only when `verification_status === "current"` and `eligible_sets_agree === true`.
+- **Research Lab:** Replaced 5-card grid with compact selectable preset list (highlighting `mandatory`), two-column desktop layout (stacked mobile), preset-to-form filter population, contextual disabling of dependent age/timing/unit/threshold filters, stale-result clearing on any edit, duplicate-submission prevention, and `activeQueryToken` stale-response guard.
+- **Data Quality:** Renamed labels to *Missing Unit Markers* and *Redacted Free-Text Observations*, readable table names (`Patients`, `Conditions`, `Medications`, `Observations`), explicit reconciliation equation, eGFR quarantine rationale, and medication row-vs-code coverage explanation.
+- **Privacy & Safety:** Added interactive 4-test **Privacy Defense Simulator** above policy documentation hitting the live REST API (`A. Individual Patient Targeting`, `B. SQL Injection Test String`, `C. Invalid Comparison Operator`, `D. Small-Cohort Suppression` using synthetic non-existent code `SYNTHETIC_SUPPRESS_DEMO`). Outcomes are validated dynamically from actual HTTP status codes and payloads (canonical exact-3-key check on suppression). Added readable excluded-identifier labels and timing side-channel caveat.
+- **Verification & Documentation:** Added accessible native SVG dual-path verification diagram (explaining exact patient-set equality vs counts alone and mandatory-query scope), native SVG end-to-end architecture diagram, and actual verified reproducibility commands.
+
+### Verification Results
+- **Live API outcomes (full warehouse):**
+  - `A` Patient targeting → `HTTP 400 INVALID_QUERY`, no echo (Passed).
+  - `B` SQL injection → `HTTP 400 INVALID_QUERY`, no echo (Passed).
+  - `C` Invalid operator (`LIKE`) → `HTTP 400 INVALID_QUERY`, no echo (Passed).
+  - `D` Small-cohort suppression (`SYNTHETIC_SUPPRESS_DEMO`) → `HTTP 200`, exact 3-key canonical suppressed payload (`status="suppressed"`, `count=null`, generic message) (Passed).
+  - `mandatory` preset → `HTTP 200`, `count = 66`; `type2_diabetes` → `382`; custom lab-only `4548-4 > 6.5%` → `84`; `/api/verification` → `current`, `66` vs `66`, `eligible_sets_agree = true`.
+- **Static hygiene:** `STATIC_HYGIENE_OK` (no personal paths, no hardcoded dataset counts, no `innerHTML`, no inline styles/scripts/events, no external URLs).
+- **Regression tests:** `43/43` passed (`7.181 s`); `compileall -q src scripts tests` exited `0`.
+- **Browser automation limitation:** Automated Chrome inspection/screenshots could not run because Chrome remote debugging is disabled (`DevToolsActivePort` missing). Manual verification checklist provided in Phase 4.1 summary.
+- **Uncommitted:** Changes are in working tree only awaiting human review before final commit.
+
+---
+
+## Phase 4.2: Final UI Corrections, Security Audit and Feature Freeze (2026-12-27)
+
+### Targeted UI & Terminology Corrections (Static Assets Only)
+- **Sticky desktop sidebar & Research Lab result panel (`app.css`):** Replaced `overflow-x: hidden` with `overflow-x: clip` on `html, body` (which otherwise breaks `position: sticky` in Chromium), added `max-height: 100vh; overflow-y: auto` on `.sidebar` for short desktop viewports, and added `max-height: calc(100vh - 40px); overflow-y: auto` on `.sticky-result` (disabled cleanly on mobile/narrow viewports `<= 1120px` and `<= 900px`).
+- **Unambiguous preset selection (`app.css`, `app.js`):** Added visible `Selected` pill badge and stronger teal ring on `.preset-item.is-selected` alongside `aria-selected`.
+- **Privacy wording (`index.html`, `app.js`):** Replaced `"no timing or metadata"` with `"suppressed response bodies omit execution timing metadata"`, preserving the HTTP timing side-channel caveat and non-compliance disclaimer.
+- **Data Quality wording (`index.html`, `app.js`):** Renamed *Missing Unit Markers* to *Literal Null Unit Markers* with clarifying sub-label (`"Literal 'null' unit sentinels normalized to SQL NULL (not all blank/missing units)"`), and refined the medication row-vs-code coverage footnote to accurately describe the 26 unmapped codes (brand-only contraceptive packs, vitamin/supplement formulations, and multi-ingredient combinations).
+- **Clinical wording (`index.html`):** Renamed featured card heading from *"Post-Initiation HbA1c Elevation..."* to *"Post-Initiation HbA1c > 5.7% in Adult T2D Metformin Patients"* so it implies neither causality nor baseline increase.
+
+### Final Audit & Status
+- **Live API outcomes verified:** `mandatory = 66`, `type2_diabetes = 382`, `metformin_patients = 215`, `hba1c_gt_6_5 = 84`, `verification = current` (`66` vs `66`, `eligible_sets_agree = true`), all 4 Privacy Defense Simulator checks passed with expected HTTP statuses and safe contracts.
+- **Repository security & history audit:** `54` tracked files, `0` excluded/sensitive files tracked, `0` personal paths / HMAC keys / pseudonyms / private keys in Git history, `0` flags in working-tree candidate files; fixed trailing blank line at EOF in `AI_LOG.md` reported by `git diff --check`.
+- **Browser QA status:** Automated Chrome inspection remains blocked (`DevToolsActivePort` missing). Manual checklist supplied; no browser results fabricated.
+- **Feature freeze:** Uncommitted and not pushed; awaiting final approval.
+
 
 
 

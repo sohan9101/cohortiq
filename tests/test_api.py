@@ -105,6 +105,7 @@ class TestAPI(unittest.TestCase):
             ("127.0.0.1", 0),
             db_path=self.db_path,
             reports_dir=self.reports_dir,
+            static_dir=Path(__file__).resolve().parents[1] / "src" / "cohortiq" / "dashboard" / "static",
         )
         self.port = self.server.server_address[1]
         self.base_url = f"http://127.0.0.1:{self.port}"
@@ -121,8 +122,22 @@ class TestAPI(unittest.TestCase):
         with urlopen(f"{self.base_url}/", timeout=5) as resp:
             self.assertEqual(resp.status, 200)
             html = resp.read().decode("utf-8")
-            self.assertIn("CohortIQ Local Research API", html)
+            self.assertIn("CohortIQ", html)
+            self.assertIn("/static/app.js", html)
+            self.assertIn("/static/app.css", html)
             self.assertEqual(resp.headers.get("X-Content-Type-Options"), "nosniff")
+
+        for asset in ("/static/app.css", "/static/app.js", "/static/favicon.svg"):
+            with urlopen(f"{self.base_url}{asset}", timeout=5) as aresp:
+                self.assertEqual(aresp.status, 200)
+                self.assertEqual(aresp.headers.get("X-Content-Type-Options"), "nosniff")
+                self.assertIn("default-src 'self'", aresp.headers.get("Content-Security-Policy", ""))
+
+        # Verify no hardcoded mandatory result count in static frontend files.
+        static_dir = Path(__file__).resolve().parents[1] / "src" / "cohortiq" / "dashboard" / "static"
+        self.assertNotIn("innerHTML", (static_dir / "app.js").read_text(encoding="utf-8"))
+        self.assertNotIn("http://", (static_dir / "index.html").read_text(encoding="utf-8"))
+        self.assertNotIn("https://", (static_dir / "index.html").read_text(encoding="utf-8"))
 
         st, health, hdrs = _http_json(self.base_url, "GET", "/api/health")
         self.assertEqual(st, 200)

@@ -34,8 +34,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--static-dir",
         type=Path,
-        default=None,
-        help="Optional dedicated directory for explicitly allowlisted static frontend assets.",
+        default=PROJECT_ROOT / "src" / "cohortiq" / "dashboard" / "static",
+        help="Dedicated directory for explicitly approved static frontend assets.",
     )
     parser.add_argument(
         "--host",

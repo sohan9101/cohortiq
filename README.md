@@ -13,8 +13,9 @@ Following repeated PyPI download timeouts (`8.3 kB/s`) during Phase 0, CohortIQ 
 - **Phase 0 (Complete):** Modular scaffold, privacy-safe aggregate profiler, and profiling reports (`reports/data_profile.*`).
 - **Phase 1 (Complete):** Streaming ETL, terminology & unit normalization, exact row deduplication, HMAC-SHA256 pseudonymization, SQLite warehouse with enforced foreign keys and indexes, full audit/reconciliation, and `unittest` suite.
 - **Phase 2 (Complete):** Parameterized clinical research query engine, exact calendar-aware age calculation, centralized `k >= 10` privacy guard, five presets, independent raw-CSV verifier (100% set agreement), and 32 passing unit tests.
-- **Phase 3 (Complete — awaiting review):** Local loopback-only secure REST API using stdlib `ThreadingHTTPServer`, allowlisted routes, strict JSON/framing/Host/Origin/static security controls, `k >= 10` suppression, 42 passing unit + integration tests, and full-warehouse smoke test.
-- **Next Phase (Pending approval):** Frontend dashboard UI.
+- **Phase 3 (Complete):** Local loopback-only secure REST API using stdlib `ThreadingHTTPServer`, allowlisted routes, exact same-origin port enforcement, explicit static asset manifest, run-linked independent verification (`current`), non-echoing query explanations, and 43 passing unit + integration tests.
+- **Phase 4 / 4.1 / 4.2 (Feature Freeze — awaiting final review):** Zero-dependency, CSP-safe Clinical Intelligence dashboard (`index.html`, `app.css`, `app.js`, `favicon.svg`) with sticky desktop sidebar & Research Lab result panel, unambiguous preset selection badges, inline SVG navigation icons, featured above-the-fold mandatory query card (neutral non-causal phrasing), accurate *Literal Null Unit Markers* terminology, interactive 4-test Privacy Defense Simulator, dual-path SVG Verification diagram, and end-to-end Architecture diagram. All metrics and results load live from the API.
+- **Browser QA status:** Automated Chrome checks remain blocked by disabled Chrome remote debugging (`DevToolsActivePort` missing); manual visual checklist provided for final review.
 
 ## Directory Structure
 

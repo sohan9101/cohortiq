@@ -178,8 +178,12 @@ class CohortIQRequestHandler(BaseHTTPRequestHandler):
                 return
 
             if route == "/" and self.command == "GET":
-                html_bytes = ROOT_HTML.encode("utf-8")
-                self._send_bytes(200, html_bytes, "text/html; charset=utf-8")
+                index_asset = resolve_safe_static_asset(self.server.static_dir, "index.html")
+                if index_asset is not None:
+                    self._send_bytes(200, index_asset.read_bytes(), "text/html; charset=utf-8")
+                else:
+                    html_bytes = ROOT_HTML.encode("utf-8")
+                    self._send_bytes(200, html_bytes, "text/html; charset=utf-8")
                 log_safe_event(method="GET", route_id="/", status_code=200)
                 return
 
