@@ -336,3 +336,65 @@ All 13 diagnostics in `src/cohortiq/profiler.py` originated from the obsolete Du
 - **Browser QA blocker:** Automated Chrome inspection remains unavailable (`DevToolsActivePort` missing). Local server restarted at `http://127.0.0.1:8000` for manual review.
 - **Uncommitted:** Phase 5.4 changes remain uncommitted awaiting explicit approval. Do not commit or push yet.
 
+---
+
+## Final UI Refinement, Pre-Submission Audit & Stabilization (Phase 5.5 – Phase 7.2, 2026-12-28)
+
+### Checkpoint & Branch History
+- Committed Phase 5.4 (`feat: add reproducible privacy-safe clinical research reports`) cleanly on `main` at **`8e84886`**.
+- Created feature branch **`feature/clinical-intelligence-ui-v2`** from `8e84886` for presentation-layer refinement (backend logic, schema, ETL, privacy guard, and API contracts preserved).
+
+### Visual Identity Iterations
+1. **Clinical Intelligence 2.0 (intermediate):** Upgraded layout, bento grid, collapsible desktop sidebar, and light/dark CSS token architecture while keeping all existing DOM IDs and API bindings.
+2. **Morning Mist × Lavender Cloud (rejected):** Soft mint/eucalyptus/lavender palette evaluated visually and **rejected by the product owner**.
+3. **Crimson Precision × Crimson Noir (approved):** Replaced the rejected palette with an editorial red/white light theme (**Crimson Precision**) and charcoal/crimson dark theme (**Crimson Noir**) strictly inside the existing four approved static assets (`app.css`, `app.js`, `favicon.svg`, `index.html`). Legacy palette audit returned `LEGACY_AUDIT_CLEAN` (zero leftover mint, eucalyptus, teal, lavender, or navy styling tokens). Product owner approved this final visual identity.
+
+### Phase 7.1 Pre-Submission Audit Highlights
+- **Git & secret protection:** Full `git log --all -p` and index scan found `0` raw CSVs, `0` SQLite databases, `0` HMAC secret keys, `0` personal absolute paths, `0` private key headers, and `0` real pseudonym tokens. Synthetic UUID/SSN matches exist only inside `tests/` fixtures.
+- **Static hygiene:** `104/104` preserved DOM IDs, `node --check app.js` exited `0`, `git diff --check` exited `0`, zero `innerHTML`, zero inline scripts/styles/event handlers, zero external URLs or CDNs.
+- **Live functionality:** All 11 GET routes returned `200` with CSP + `Cache-Control: no-store`; mandatory query = `66`, `type2_diabetes = 382`, `metformin_patients = 215`, `hba1c_gt_6_5 = 84`, verification = `current` (`eligible_sets_agree = true`), Resilience Lab = `8/8 passed`, Privacy Defense Simulator = `4/4 passed`, Studio = `ready`, Methodology = `200 ok (35 rules)`, Report mandatory = `released 66 verified_current`, Report suppressed = exact 3-key payload.
+- **Intermittent issue flagged:** Full test suite returned `63/64` once due to an intermittent loopback TCP `TimeoutError` in `test_api.TestAPI.test_concurrent_requests_safe` (also observed once during parallel execution in Phase 5.2/5.3).
+
+### Phase 7.2 Stabilization, Documentation & Final Verification
+- **Concurrency investigation & minimal fix:**
+  - Confirmed `socketserver.TCPServer.request_queue_size = 5` and `http.server.ThreadingHTTPServer.request_queue_size = 5`, while `test_concurrent_requests_safe` fires 12 simultaneous loopback requests across `ThreadPoolExecutor(max_workers=8)`.
+  - Pre-fix isolated reproduction (10 runs): `10/10` passed (confirming intermittency under load/backlog pressure rather than a deterministic logic bug).
+  - Applied the smallest safe server change in `src/cohortiq/api/server.py`: set `request_queue_size = 64` on `CohortIQHTTPServer` with a concise explanatory comment. No semaphores, timeouts, body limits, headers, CSP, validation, or privacy rules were modified.
+  - Post-fix verification: `test_concurrent_requests_safe` passed **`10/10` consecutive isolated runs** (`~0.62–0.66 s` each). Two consecutive full `unittest` suite runs passed **`64/64` (`13.305 s`, exit `0`)** and **`64/64` (`12.868 s`, exit `0`)**.
+- **Final documentation & cleanup:**
+  - Rewrote `README.md` with verified aggregate metrics from `reports/etl_summary.json` and `reports/research_verification.json`, Mermaid architecture diagram (showing separate independent-verification and isolated resilience paths), exact CLI commands verified against `argparse`, complete 14-route reference, data quality reconciliation, privacy limitations, reproducibility instructions, future scope, and author/AI transparency credit (**Sohan Kambale**).
+  - Cleaned obsolete deferred-package comments in `requirements.txt` to document zero third-party runtime dependencies.
+  - Restarted the local loopback server (`http://127.0.0.1:8000`) with the stabilized `server.py`.
+- **Preservation & honesty notes:**
+  - No frontend files (`app.css`, `app.js`, `favicon.svg`, `index.html`) were modified during Phase 7.2.
+  - Main warehouse (`data/processed/cohortiq.db`) and HMAC key were preserved byte-for-byte (never rebuilt or exposed).
+  - Automated Chrome browser QA remains unavailable in this environment (`DevToolsActivePort` missing); no automated screenshots or browser test metrics were fabricated. Manual visual review was performed locally by the product owner.
+  - A fresh clean-clone end-to-end execution was not separately run during feature freeze.
+  - All Phase 7.2 and approved frontend changes remain **uncommitted and unpushed** awaiting explicit product-owner approval.
+
+---
+
+## Phase 7.2B: Temporal Privacy Verification & Official Bonus Completion (2026-12-28)
+
+### Scope & Implementation
+- Implemented the official optional **date-shifting bonus** as an isolated, standard-library module without modifying existing ETL semantics, query engine logic, privacy guards, API contracts, or the approved Crimson Precision × Crimson Noir frontend:
+  - `src/cohortiq/privacy/__init__.py`
+  - `src/cohortiq/privacy/temporal_shift.py` (`temporal-shift-hmac-sha256-v1`, domain-separated HMAC-SHA256 subkey `cohortiq:v1:temporal_shift:subkey`, deterministic nonzero offsets in `±365` days, literal calendar-date preservation for date-only & timestamp fields, exact `age ≥ 18` eligibility preservation using March 1 leap-day rule, explicit `NoValidOffsetError` failure, disk-space check, `tempfile.TemporaryDirectory` isolation with guaranteed cleanup, and `k >= 10` suppression).
+  - `scripts/verify_temporal_privacy.py` (configurable CLI following existing project conventions).
+  - `tests/test_temporal_shift.py` (7 comprehensive unit and end-to-end tests covering all 22 required behaviors).
+  - `reports/temporal_privacy_verification.json` (privacy-safe aggregate verification report; zero patient IDs, pseudonyms, offsets, birth dates, or personal paths).
+- **Dashboard integration decision:** Kept the approved Crimson Precision × Crimson Noir frontend untouched to avoid unnecessary UI/API risk during feature freeze; CLI + verified aggregate JSON report satisfy the official bonus cleanly.
+
+### Verified Full-Dataset Run (`167.4 s`)
+- Executed `scripts/verify_temporal_privacy.py --raw-dir data\raw --orig-db-path data\processed\cohortiq.db --output-json reports\temporal_privacy_verification.json` (free disk space at start: `34.43 GiB`).
+- **Date-field inventory (verified from actual CSV headers):** `patients.csv` (`BIRTHDATE`, `DEATHDATE`), `conditions.csv` (`START`, `STOP`), `medications.csv` (`START`, `STOP`), `observations.csv` (`DATE`).
+- **Transformation:** `3,539 / 3,539` patients assigned valid nonzero offsets (`0` zero offsets); `2,265,829` valid dates shifted; `35,826` blank dates preserved; `0` invalid dates; `100%` offset consistency across all 4 files.
+- **Invariant preservation:** `215 / 215` metformin patients preserved exact `age ≥ 18` eligibility (`0` violations); `0` violations across `215` earliest-metformin checks, `9,618` HbA1c-vs-metformin temporal pairs, and `373,258` `START`/`STOP` pairs.
+- **Mandatory query & independent verification:** `original = 66` (released), `shifted = 66` (released), `shifted_independent_raw_csv = 66` (released), `original_vs_shifted_sets_agree = true`, `shifted_sql_vs_independent_raw_agree = true`, `shifted_etl_reconciled = true`.
+- **Preservation & cleanup:** `original_warehouse_preserved = true`, `temp_artifacts_cleaned = true` (ordinary filesystem deletion, not forensic erasure).
+
+### Cleanup, Documentation & Decisions
+- Removed unused imports (`sqlite3`, `Pseudonymizer`) and unused constant `MIN_FREE_DISK_BYTES_DEFAULT` from `temporal_shift.py`, plus unused imports and unclosed-file `ResourceWarning`s in `tests/test_temporal_shift.py`.
+- Updated `README.md` with both hackathon bonuses (**Temporal Privacy Verification** + original-feature inspiration behind Research Studio/Methodology Advisor/Reports), exact CLI instructions, repository tree, and explicitly labeled *proposed future* repeated-query differencing mitigations.
+- Remaining changes stay **uncommitted and unpushed** awaiting product-owner approval.
+
