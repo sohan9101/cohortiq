@@ -197,6 +197,8 @@ const state = {
   studioInterpretToken: 0,
   studioRunToken: 0,
   studioRunning: false,
+  labMethodologyToken: 0,
+  studioMethodologyToken: 0,
 };
 
 function el(tag, className, text) {
@@ -436,6 +438,179 @@ function clearResearchResult() {
   out.className = "result-empty";
   out.textContent = "Criteria updated. Run the query to view the updated privacy-guarded result.";
   setBadge(document.getElementById("research-result-badge"), "Ready", "badge-neutral");
+  clearAdvisorPanel("lab");
+}
+
+/* Research Methodology Advisor (criteria-only, zero DB queries) */
+function clearAdvisorPanel(prefix) {
+  if (prefix === "lab") {
+    state.labMethodologyToken += 1;
+  } else {
+    state.studioMethodologyToken += 1;
+  }
+  const details = document.getElementById(`${prefix}-advisor-details`);
+  const badge = document.getElementById(`${prefix}-advisor-badge`);
+  const content = document.getElementById(`${prefix}-advisor-content`);
+  if (details) details.open = false;
+  if (badge) setBadge(badge, "Optional · Collapsed", "badge-neutral");
+  if (content) {
+    clearNode(content);
+    content.appendChild(
+      el(
+        "p",
+        "muted",
+        prefix === "studio"
+          ? "Interpret a supported question to enable criteria-only methodology guidance. Zero database queries or cohort counts are accessed."
+          : "Select a preset or enter valid criteria, then expand or click Load Guidance. Guidance is computed from validated criteria only — zero database queries or counts."
+      )
+    );
+  }
+}
+
+function appendAdvisorItem(section, titleText, detailText, badgeText, badgeClass) {
+  const item = el("div", "advisor-item");
+  const head = el("div", "advisor-item-head");
+  head.appendChild(el("span", null, titleText));
+  if (badgeText) {
+    head.appendChild(el("span", `badge ${badgeClass || "badge-neutral"}`, badgeText));
+  }
+  item.appendChild(head);
+  if (detailText) {
+    item.appendChild(el("div", null, detailText));
+  }
+  section.appendChild(item);
+}
+
+function renderMethodologyGuidance(container, data) {
+  clearNode(container);
+
+  // 1. Study definition
+  const s1 = el("div", "advisor-section");
+  s1.appendChild(el("h4", null, "1. Study Definition"));
+  appendAdvisorItem(s1, "Research Question Summary", data.research_question_summary || "");
+  if (data.research_design) {
+    appendAdvisorItem(
+      s1,
+      data.research_design.classification || "Research design",
+      data.research_design.description || "",
+      data.research_design.rule_id || null,
+      "badge-neutral"
+    );
+  }
+  appendAdvisorItem(s1, "Population Definition", data.population_definition || "");
+  for (const c of data.clinical_criteria || []) {
+    appendAdvisorItem(s1, c.title || c.domain, c.detail || "", c.domain || null, "badge-accent");
+  }
+  if (data.temporal_definition) {
+    appendAdvisorItem(
+      s1,
+      `Temporal Definition: ${data.temporal_definition.title || ""}`,
+      data.temporal_definition.detail || ""
+    );
+  }
+  container.appendChild(s1);
+
+  // 2. What this query measures
+  const s2 = el("div", "advisor-section");
+  s2.appendChild(el("h4", null, "2. What This Query Measures"));
+  if (data.counting_methodology) {
+    appendAdvisorItem(
+      s2,
+      data.counting_methodology.title || "Counting Methodology",
+      data.counting_methodology.detail || ""
+    );
+  }
+  for (const g of data.interpretation_guidance || []) {
+    const isSup = g.scope === "supported";
+    appendAdvisorItem(
+      s2,
+      isSup ? "Supported interpretation" : "Not supported by this query",
+      g.statement || "",
+      isSup ? "Supported" : "Not Supported",
+      isSup ? "badge-ok" : "badge-warn"
+    );
+  }
+  container.appendChild(s2);
+
+  // 3. Interpretation limitations (amber warning styling)
+  const s3 = el("div", "advisor-section is-warning");
+  s3.appendChild(el("h4", null, "3. Interpretation Limitations"));
+  for (const lim of data.methodological_limitations || []) {
+    appendAdvisorItem(s3, lim.title || "Limitation", lim.detail || "", lim.rule_id || null, "badge-warn");
+  }
+  container.appendChild(s3);
+
+  // 4. Suggested future research (clearly non-executable)
+  const s4 = el("div", "advisor-section");
+  s4.appendChild(el("h4", null, "4. Suggested Future Research"));
+  for (const fr of data.suggested_future_research || []) {
+    appendAdvisorItem(
+      s4,
+      fr.title || "Future design",
+      fr.detail || "",
+      fr.status_label || "Future research — not currently executable",
+      "badge-neutral"
+    );
+  }
+  container.appendChild(s4);
+
+  // 5. Privacy considerations
+  const s5 = el("div", "advisor-section");
+  s5.appendChild(el("h4", null, "5. Privacy Considerations"));
+  for (const pc of data.privacy_considerations || []) {
+    appendAdvisorItem(s5, pc.title || "Privacy safeguard", pc.detail || "");
+  }
+  container.appendChild(s5);
+}
+
+async function fetchAdvisorFor(prefix, queryPayload) {
+  const tokenKey = prefix === "lab" ? "labMethodologyToken" : "studioMethodologyToken";
+  const token = ++state[tokenKey];
+  const badge = document.getElementById(`${prefix}-advisor-badge`);
+  const content = document.getElementById(`${prefix}-advisor-content`);
+  const details = document.getElementById(`${prefix}-advisor-details`);
+  if (!badge || !content) return;
+
+  if (!queryPayload || Object.keys(queryPayload).length === 0) {
+    clearNode(content);
+    content.appendChild(el("p", "muted", "Enter at least one valid clinical criterion before loading methodology guidance."));
+    setBadge(badge, "Criteria Needed", "badge-warn");
+    return;
+  }
+
+  if (details) details.open = true;
+  setBadge(badge, "Loading...", "badge-neutral");
+  clearNode(content);
+  content.appendChild(el("p", "muted", "Generating deterministic methodology guidance from validated criteria..."));
+
+  const resp = await apiRequest("POST", "/api/research/methodology", queryPayload);
+  if (token !== state[tokenKey]) return;
+
+  if (!resp.ok || !resp.data || resp.data.status !== "ok") {
+    clearNode(content);
+    const errBox = el("div", "banner banner-error");
+    errBox.textContent = (resp.data && resp.data.message) || "Unable to generate methodology guidance for the supplied criteria.";
+    content.appendChild(errBox);
+    setBadge(badge, "Invalid Criteria", "badge-err");
+    return;
+  }
+
+  renderMethodologyGuidance(content, resp.data);
+  setBadge(badge, "Criteria-Only Guidance", "badge-ok");
+}
+
+function getCurrentLabQueryPayload() {
+  if (state.selectedPresetId && !state.isCustomDirty) {
+    const preset = state.presets.find((p) => p.id === state.selectedPresetId);
+    if (preset && preset.query) {
+      const clean = {};
+      for (const [k, v] of Object.entries(preset.query)) {
+        if (v !== null && v !== undefined && v !== "") clean[k] = v;
+      }
+      return clean;
+    }
+  }
+  return buildCustomQueryPayload();
 }
 
 /* Data Loaders */
@@ -1185,8 +1360,10 @@ function updateStudioCharCount() {
 function setStudioActionButtonsEnabled(enabled) {
   const runBtn = document.getElementById("studio-run-btn");
   const openBtn = document.getElementById("studio-open-lab-btn");
+  const advBtn = document.getElementById("studio-advisor-btn");
   if (runBtn) runBtn.disabled = !enabled;
   if (openBtn) openBtn.disabled = !enabled;
+  if (advBtn) advBtn.disabled = !enabled;
 }
 
 function clearStudioResultBox(text) {
@@ -1236,6 +1413,7 @@ function invalidateStudioInterpretation(placeholderMsg) {
   }
   const pre = document.getElementById("studio-json-preview");
   if (pre) pre.textContent = "";
+  clearAdvisorPanel("studio");
   clearStudioResultBox();
 }
 
@@ -1482,6 +1660,31 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("studio-edit-btn").addEventListener("click", () => {
     const textarea = document.getElementById("studio-question");
     textarea.focus();
+  });
+
+  document.getElementById("lab-advisor-btn").addEventListener("click", () => {
+    fetchAdvisorFor("lab", getCurrentLabQueryPayload());
+  });
+  document.getElementById("studio-advisor-btn").addEventListener("click", () => {
+    if (state.studioQuery && state.studioStatus === "ready") {
+      fetchAdvisorFor("studio", state.studioQuery);
+    }
+  });
+  document.getElementById("lab-advisor-details").addEventListener("toggle", (ev) => {
+    if (ev.currentTarget.open) {
+      const content = document.getElementById("lab-advisor-content");
+      if (content && !content.querySelector(".advisor-section")) {
+        fetchAdvisorFor("lab", getCurrentLabQueryPayload());
+      }
+    }
+  });
+  document.getElementById("studio-advisor-details").addEventListener("toggle", (ev) => {
+    if (ev.currentTarget.open && state.studioQuery && state.studioStatus === "ready") {
+      const content = document.getElementById("studio-advisor-content");
+      if (content && !content.querySelector(".advisor-section")) {
+        fetchAdvisorFor("studio", state.studioQuery);
+      }
+    }
   });
 
   refreshAll();

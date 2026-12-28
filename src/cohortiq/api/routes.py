@@ -21,6 +21,7 @@ from cohortiq.api.responses import (
 from cohortiq.api.security import QUERY_TIMEOUT_SECONDS
 from cohortiq.research.cohort import execute_cohort_query
 from cohortiq.research.interpreter import interpret_question
+from cohortiq.research.methodology import generate_methodology_from_dict
 from cohortiq.research.models import CohortQuerySpec, QueryValidationError
 from cohortiq.research.presets import PRESETS, get_preset
 from cohortiq.resilience.runner import (
@@ -39,6 +40,7 @@ ALLOWED_ROUTES: dict[str, tuple[str, ...]] = {
     "/api/research/preset": ("POST",),
     "/api/research/query": ("POST",),
     "/api/research/interpret": ("POST",),
+    "/api/research/methodology": ("POST",),
     "/api/quality": ("GET",),
     "/api/privacy": ("GET",),
     "/api/verification": ("GET",),
@@ -182,6 +184,16 @@ def handle_post_route(
             return 500, error_response("RESILIENCE_ERROR", "Unable to complete the requested resilience scenario.")
         finally:
             sem.release()
+
+    if route == "/api/research/methodology":
+        try:
+            guidance = generate_methodology_from_dict(body)
+        except QueryValidationError:
+            return 400, error_response(
+                "INVALID_QUERY",
+                "The supplied research query criteria are invalid for methodology guidance.",
+            )
+        return 200, guidance
 
     if route == "/api/research/interpret":
         if set(body.keys()) != {"question"} or not isinstance(body.get("question"), str):

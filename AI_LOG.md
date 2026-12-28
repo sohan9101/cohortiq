@@ -292,3 +292,25 @@ All 13 diagnostics in `src/cohortiq/profiler.py` originated from the obsolete Du
 - **Server restarted:** Daemon server restarted on `http://127.0.0.1:8000` with Phase 5.2 `/api/research/interpret` and updated dashboard assets live.
 - **Uncommitted:** Phase 5.2 changes remain uncommitted in the working tree awaiting human review before committing or pushing.
 
+---
+
+## Phase 5.3: Research Methodology Advisor (2026-12-28)
+
+### Phase 5.2 Checkpoint
+- Diagnosed hung `task-655` (PowerShell scriptblock stdin piping did not forward here-string to `python.exe -`), cancelled it, and reran verification cleanly via scratch script (`task-685`).
+- Confirmed `54/54` tests passing (`14.799 s`), `compileall` exit `0`, `git diff --check` exit `0`, zero security/PII leaks, mandatory = `66`, verification = `current` (`agree = True`), resilience `8/8`, privacy simulator `4/4`.
+- Committed Phase 5.2 cleanly on `main` at **`64bec8911b342244b7ecc553378515dd805ff5fc`** (`64bec89`) with message `feat: add deterministic clinical research studio` (not pushed).
+
+### Implementation Summary (Deterministic Rule-Based — NOT Generative AI / Clinical Advice)
+- Created `src/cohortiq/research/methodology.py` producing structured, auditable, criteria-only guidance with stable `rule_id`s across 10 sections (summary, design, population, clinical criteria, temporal definition, counting methodology, interpretation guidance, limitations, non-executable future research, privacy considerations). Explicitly rejects free-text `name`/`description`, unknown keys, raw questions, SQL, counts, and patient-targeting filters; never echoes unrecognized custom codes; zero DB/CSV/count access.
+- Added `POST /api/research/methodology` in `src/cohortiq/api/routes.py` preserving all existing security headers, Host/Origin checks, body caps, strict JSON parsing, `no-store`, and safe logging.
+- Integrated collapsed-by-default **Research Methodology Advisor** panels into both **Research Studio** and **Research Lab** (inside `.lab-left` to avoid overlapping the sticky Research Result card on desktop; no new sidebar tab) using existing approved static assets (`index.html`, `app.css`, `app.js`). Enforced stale-guidance clearing on criteria changes and async stale-token protection.
+- Added `tests/test_methodology.py` (6 new unit + HTTP integration tests covering mandatory, diagnosis-only, med-only, lab-only, age ranges, before/after/any timing, non-executable future research, determinism, no-echo validation, zero DB access, cohort-size independence, and preserved `k >= 10` suppression).
+
+### Verification & Status
+- **Full regression suite (solo):** `60/60` passed (`15.112 s`), `compileall` exit `0`, `git diff --check` exit `0`, zero `innerHTML`/inline styles/scripts/external URLs/personal paths.
+- **Live API outcomes:** Mandatory = `66`, verification = `current` (`66` vs `66`, `eligible_sets_agree = True`), resilience `8/8`, privacy simulator `4/4`, Research Studio check = `ready`, methodology `200` for mandatory (`35` rules), diagnosis-only (`16` rules), medication-only (`18` rules), lab-only (`20` rules).
+- **Main warehouse & HMAC key:** Byte-for-byte unchanged (`run_id = 3c6db7523a4c47b595715f012940a02c`).
+- **Browser QA blocker:** Automated Chrome inspection remains unavailable (`DevToolsActivePort` missing). Local server restarted at `http://127.0.0.1:8000` for manual review.
+- **Uncommitted:** Phase 5.3 remains uncommitted awaiting explicit approval. Do not commit or push yet.
+

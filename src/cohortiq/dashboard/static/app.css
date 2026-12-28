@@ -875,6 +875,130 @@ select:focus-visible,
   border-top: 1px solid var(--border);
 }
 
+/* Research Methodology Advisor */
+.advisor-details {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.advisor-summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.advisor-summary::-webkit-details-marker {
+  display: none;
+}
+
+.advisor-summary::before {
+  content: "▸";
+  font-size: 12px;
+  color: var(--accent-dark);
+  margin-right: 4px;
+}
+
+.advisor-details[open] .advisor-summary::before {
+  content: "▾";
+}
+
+.advisor-summary:focus-visible {
+  outline: 2px solid #0d9488;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.advisor-body {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.advisor-disclaimer {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 7px 10px;
+}
+
+.advisor-actions {
+  margin: 0;
+}
+
+.advisor-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.advisor-section {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px 12px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.advisor-section.is-warning {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.advisor-section h4 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text);
+}
+
+.advisor-section.is-warning h4 {
+  color: var(--warn-text);
+}
+
+.advisor-item {
+  border-top: 1px solid rgba(15, 23, 42, 0.07);
+  padding-top: 6px;
+  font-size: 12.2px;
+  color: #334155;
+}
+
+.advisor-item:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.advisor-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 2px;
+}
+
+.advisor-section.is-warning .advisor-item-head {
+  color: #78350f;
+}
+
 /* Resilience Lab */
 .resilience-grid {
   display: grid;

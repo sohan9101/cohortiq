@@ -100,6 +100,7 @@ Local loopback-only (`127.0.0.1`) demonstration server built exclusively on Pyth
 | `POST` | `/api/research/preset` | Execute a named preset (`{"preset":"mandatory"}`) |
 | `POST` | `/api/research/query` | Execute a validated custom JSON cohort query |
 | `POST` | `/api/research/interpret` | Deterministically translate a supported clinical question into a validated query spec (zero DB access or auto-execution) |
+| `POST` | `/api/research/methodology` | Generate deterministic research methodology guidance from validated query criteria only (zero DB access or counts) |
 | `GET` | `/api/quality` | Allowlisted ETL reconciliation, normalization, and quarantine summaries |
 | `GET` | `/api/privacy` | Threshold, pseudonymization, differencing risk, and limitations |
 | `GET` | `/api/verification` | Independent verification summary (run-linkage check & suppression) |
@@ -146,6 +147,15 @@ Research Studio (`src/cohortiq/research/interpreter.py`, `POST /api/research/int
 - **Explicit outcomes:** `ready` (entire question parsed & validated through `CohortQuerySpec.from_dict()`), `needs_clarification` (ambiguous or incomplete criteria, no partial query), `unsupported` (negation, disjunction, causal claims, non-count aggregations, unsupported diagnoses/labs/units/age semantics/windows, or unrecognized residual clauses), and `invalid` (SQL-like input, patient targeting/exports, non-finite numbers, empty/oversized/control-char inputs).
 - **Privacy & security:** Zero DB reads during interpretation, original questions never echoed or persisted, predefined clarification messages only, strict JSON envelope (`{"question": "..."}`), exact same-origin enforcement, CSP-clean rendering (zero `innerHTML`, inline scripts/styles, or external URLs), and canonical `k >= 10` suppression preserved on execution.
 - **Known limitations:** Conservative fixed grammar; cannot combine multiple diagnoses/medications/lab thresholds, negations, disjunctions, bounded time windows, or non-HbA1c lab synonyms; does not claim arbitrary natural-language understanding.
+
+## Phase 5.3 Research Methodology Advisor (Deterministic, Not Generative AI)
+
+Research Methodology Advisor ([methodology.py](src/cohortiq/research/methodology.py), `POST /api/research/methodology`, collapsible panel inside both **Research Studio** and **Research Lab**) produces structured, auditable, criteria-only research methodology guidance. It does **not** use generative AI, LLMs, external APIs, network requests, database reads, raw CSV files, or underlying cohort counts.
+
+- **Disclaimer:** *"Deterministic research methodology guidance — not clinical advice or scientific validation."*
+- **Strict input contract:** Accepts only structured `CohortQuerySpec` clinical criteria (rejecting free-text `name`/`description`, unknown keys, raw questions, SQL, counts, and patient-targeting filters with `400 INVALID_QUERY` and zero input echo).
+- **Rule-based conditional sections (with stable `rule_id`s):** Research question summary, research design classification (`DESIGN_DESCRIPTIVE_COHORT` vs `DESIGN_TEMP_ANCHORED_COHORT`), population definition, clinical criteria (diagnosis, medication incl. metformin combination normalization, exact calendar age + March 1 leap-day rule, numeric observation), temporal definition (`strictly after`/`before` with same-day exclusion vs `any` vs N/A), distinct-patient counting methodology, supported vs not-supported interpretation guidance, methodological limitations (amber-styled in UI), explicitly non-executable future research suggestions, and privacy considerations (`k >= 10`, criteria-only generation, residual differencing risk).
+- **Privacy & state isolation:** Guidance never inspects or depends on cohort size, never touches the canonical suppressed payload, clears stale guidance immediately when criteria change, and guards async responses with stale-token checks.
 
 ## Privacy & Data Governance Notice
 

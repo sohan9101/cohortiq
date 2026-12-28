@@ -260,6 +260,24 @@
                 <p class="form-hint">Individual-targeting fields (patient IDs, names, exact birth dates) and raw SQL are blocked server-side. Editing any filter clears stale results automatically.</p>
               </form>
             </article>
+
+            <article class="card">
+              <details class="advisor-details" id="lab-advisor-details">
+                <summary class="advisor-summary">
+                  <span>Research Methodology Advisor</span>
+                  <span class="badge badge-neutral" id="lab-advisor-badge">Optional · Collapsed</span>
+                </summary>
+                <div class="advisor-body">
+                  <p class="advisor-disclaimer">Deterministic research methodology guidance — not clinical advice or scientific validation.</p>
+                  <div class="action-row advisor-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" id="lab-advisor-btn">Load Guidance for Current Criteria</button>
+                  </div>
+                  <div id="lab-advisor-content" class="advisor-content" aria-live="polite">
+                    <p class="muted">Select a preset or enter valid criteria, then expand or click <strong>Load Guidance</strong>. Guidance is computed from validated criteria only — zero database queries or counts.</p>
+                  </div>
+                </div>
+              </details>
+            </article>
           </div>
 
           <div class="lab-right">
@@ -348,6 +366,24 @@
                 <button type="button" class="btn btn-secondary" id="studio-open-lab-btn" disabled>Open in Research Lab</button>
                 <button type="button" class="btn btn-secondary" id="studio-edit-btn">Edit Question</button>
               </div>
+            </article>
+
+            <article class="card">
+              <details class="advisor-details" id="studio-advisor-details">
+                <summary class="advisor-summary">
+                  <span>Research Methodology Advisor</span>
+                  <span class="badge badge-neutral" id="studio-advisor-badge">Optional · Collapsed</span>
+                </summary>
+                <div class="advisor-body">
+                  <p class="advisor-disclaimer">Deterministic research methodology guidance — not clinical advice or scientific validation.</p>
+                  <div class="action-row advisor-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" id="studio-advisor-btn" disabled>Load Guidance for Validated Criteria</button>
+                  </div>
+                  <div id="studio-advisor-content" class="advisor-content" aria-live="polite">
+                    <p class="muted">Interpret a supported question to enable criteria-only methodology guidance. Zero database queries or cohort counts are accessed.</p>
+                  </div>
+                </div>
+              </details>
             </article>
           </div>
 
@@ -701,6 +737,7 @@ python -m unittest discover -s tests -v</pre>
                 <tr><td><code>POST</code></td><td><code>/api/research/preset</code></td><td>Execute a validated preset through the centralized privacy guard.</td></tr>
                 <tr><td><code>POST</code></td><td><code>/api/research/query</code></td><td>Execute a parameterized custom cohort query (no arbitrary SQL or PII filters).</td></tr>
                 <tr><td><code>POST</code></td><td><code>/api/research/interpret</code></td><td>Deterministically translate a supported clinical question into a validated query spec (zero DB access or auto-execution).</td></tr>
+                <tr><td><code>POST</code></td><td><code>/api/research/methodology</code></td><td>Generate deterministic research methodology guidance from validated query criteria only (zero DB access or counts).</td></tr>
                 <tr><td><code>GET</code></td><td><code>/api/quality</code></td><td>Allowlisted ETL reconciliation, normalization, and quarantine summaries.</td></tr>
                 <tr><td><code>GET</code></td><td><code>/api/privacy</code></td><td>Privacy threshold, pseudonymization policy, threats, and mitigations.</td></tr>
                 <tr><td><code>GET</code></td><td><code>/api/verification</code></td><td>Run-linked independent verification summary with disclosure controls.</td></tr>
