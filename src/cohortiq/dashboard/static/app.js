@@ -2,37 +2,55 @@
 
 const VIEW_META = {
   overview: {
+    group: "Workspace",
     title: "Clinical Intelligence Overview",
-    subtitle: "Explore clinical data. Discover cohorts. Preserve privacy.",
+    subtitle: "Clinical intelligence. Trusted by design.",
   },
   research: {
+    group: "Workspace",
     title: "Research Lab",
-    subtitle: "Select a preset or customize validated filters under minimum-cohort suppression.",
+    subtitle: "Build and execute validated cohort queries under minimum-cohort suppression.",
   },
   studio: {
+    group: "Workspace",
     title: "Intelligent Research Studio",
-    subtitle: "Deterministic rule-based translation of supported clinical questions into validated cohort criteria.",
+    subtitle: "Deterministic rule-based translation of supported clinical questions into validated criteria.",
   },
   quality: {
+    group: "Data & Trust",
     title: "Data Quality",
     subtitle: "Reconciliation accounting, terminology coverage, unit normalization, and quarantines.",
   },
   resilience: {
+    group: "Data & Trust",
     title: "Pipeline Resilience Lab",
     subtitle: "Validate clinical data reliability through isolated, reproducible failure scenarios.",
   },
   privacy: {
+    group: "Data & Trust",
     title: "Privacy & Safety",
     subtitle: "Interactive safety checks, disclosure controls, threat model, and known limitations.",
   },
   verification: {
+    group: "Data & Trust",
     title: "Verification",
-    subtitle: "Dual-path verification for the mandatory research question against raw CSV sources.",
+    subtitle: "Dual-path evidence for the canonical mandatory research question against raw CSV sources.",
   },
   docs: {
+    group: "Resources",
     title: "Documentation",
     subtitle: "Architecture overview, research rules, reproducibility commands, and API reference.",
   },
+};
+
+const KPI_ICON_PATHS = {
+  layers: "M10 2.5L2.5 6.5 10 10.5l7.5-4L10 2.5ZM2.5 10.5L10 14.5l7.5-4M2.5 14L10 18l7.5-4",
+  check: "M16.5 5.5L8.2 13.8 3.5 9.1",
+  users: "M13.5 16v-1.2a3.2 3.2 0 0 0-3.2-3.2H5.7a3.2 3.2 0 0 0-3.2 3.2V16M8 8.8a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6ZM17.5 16v-1.2a3 3 0 0 0-2.2-2.9M12.8 3.4a2.8 2.8 0 0 1 0 5.2",
+  shield: "M10 2.5L16.5 5.2v4.6c0 4-2.8 7-6.5 8-3.7-1-6.5-4-6.5-8V5.2L10 2.5Z",
+  exchange: "M3.5 7h13M13.5 4l3 3-3 3M16.5 13h-13M6.5 10l-3 3 3 3",
+  alert: "M10 3L2.8 16h14.4L10 3ZM10 8.2v3.6M10 14h.01",
+  activity: "M3 10h3l2-5 3.5 10 2-5H17",
 };
 
 const READABLE_TABLE_NAMES = {
@@ -278,12 +296,209 @@ async function apiRequest(method, path, body) {
   }
 }
 
-function makeKpiCard(label, valueText, subText) {
+function showToast(message) {
+  const region = document.getElementById("toast-region");
+  if (!region || !message) return;
+  const toast = el("div", "toast", message);
+  region.appendChild(toast);
+  setTimeout(() => {
+    if (toast.parentNode) toast.parentNode.removeChild(toast);
+  }, 3000);
+}
+
+function applyTheme(theme) {
+  const safe = theme === "dark" ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", safe);
+  const btn = document.getElementById("theme-toggle-btn");
+  if (btn) {
+    btn.setAttribute("aria-label", safe === "dark" ? "Switch to light theme" : "Switch to dark theme");
+    btn.title = safe === "dark" ? "Switch to light theme" : "Switch to dark theme";
+  }
+}
+
+function initTheme() {
+  let saved = null;
+  try {
+    const raw = window.localStorage.getItem("cohortiq-theme");
+    if (raw === "dark" || raw === "light") saved = raw;
+  } catch (_err) {
+    saved = null;
+  }
+  if (!saved && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+    saved = "dark";
+  }
+  applyTheme(saved || "light");
+}
+
+// Apply saved/system theme immediately when deferred script runs (CSP-safe, no inline script).
+initTheme();
+
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+  const next = cur === "dark" ? "light" : "dark";
+  applyTheme(next);
+  try {
+    window.localStorage.setItem("cohortiq-theme", next);
+  } catch (_err) {
+    // Ignore storage errors cleanly.
+  }
+  showToast(`Switched to ${next} theme`);
+}
+
+function updateStudioStepper(stage) {
+  const s1 = document.getElementById("studio-step-1");
+  const s2 = document.getElementById("studio-step-2");
+  const s3 = document.getElementById("studio-step-3");
+  if (!s1 || !s2 || !s3) return;
+  const apply = (node, mode) => {
+    node.classList.toggle("is-active", mode === "active");
+    node.classList.toggle("is-done", mode === "done");
+  };
+  if (stage === 3) {
+    apply(s1, "done");
+    apply(s2, "done");
+    apply(s3, "active");
+  } else if (stage === 2) {
+    apply(s1, "done");
+    apply(s2, "active");
+    apply(s3, "idle");
+  } else {
+    apply(s1, "active");
+    apply(s2, "idle");
+    apply(s3, "idle");
+  }
+}
+
+function makeKpiCard(label, valueText, subText, iconName, iconTone) {
   const card = el("div", "kpi-card");
-  card.appendChild(el("div", "kpi-label", label));
+  const top = el("div", "kpi-top");
+  top.appendChild(el("div", "kpi-label", label));
+  if (iconName && KPI_ICON_PATHS[iconName]) {
+    const iconBox = el("div", `kpi-icon ${iconTone || "teal"}`);
+    const svg = svgEl("svg", { viewBox: "0 0 20 20", fill: "none", "aria-hidden": "true" });
+    svg.appendChild(
+      svgEl("path", {
+        d: KPI_ICON_PATHS[iconName],
+        stroke: "currentColor",
+        "stroke-width": 1.7,
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+      })
+    );
+    iconBox.appendChild(svg);
+    top.appendChild(iconBox);
+  }
+  card.appendChild(top);
   card.appendChild(el("div", "kpi-value", valueText));
   if (subText) card.appendChild(el("div", "kpi-sub", subText));
   return card;
+}
+
+function renderReconciliationDonut(container, rec) {
+  clearNode(container);
+  const accepted = Math.max(0, Number(rec.accepted_rows_total) || 0);
+  const rejected = Math.max(0, Number(rec.rejected_rows_total) || 0);
+  const duplicate = Math.max(0, Number(rec.duplicate_rows_removed) || 0);
+  const corrected = Math.max(0, Number(rec.corrected_rows_total) || 0);
+  const total = Math.max(1, accepted + rejected + duplicate);
+
+  const layout = el("div", "donut-layout");
+  const svgWrap = el("div", "donut-svg-wrap");
+  const size = 168;
+  const cx = 84;
+  const cy = 84;
+  const r = 64;
+  const circumference = 2 * Math.PI * r;
+
+  const svg = svgEl("svg", {
+    viewBox: `0 0 ${size} ${size}`,
+    class: "chart-svg",
+    role: "img",
+    "aria-label": `Reconciliation donut: ${formatNum(accepted)} accepted, ${formatNum(rejected)} rejected, ${formatNum(duplicate)} duplicates out of ${formatNum(rec.source_rows_total)} source records.`,
+  });
+
+  svg.appendChild(
+    svgEl("circle", {
+      cx,
+      cy,
+      r,
+      fill: "none",
+      stroke: "var(--chart-track)",
+      "stroke-width": 20,
+    })
+  );
+
+  const slices = [
+    { key: "accepted", label: "Accepted", value: accepted, color: "var(--chart-accepted)" },
+    { key: "rejected", label: "Rejected / Quarantined", value: rejected, color: "var(--chart-rejected)" },
+    { key: "duplicate", label: "Exact Duplicates", value: duplicate, color: "var(--chart-duplicate)" },
+  ];
+
+  let offset = 0;
+  for (const s of slices) {
+    if (s.value <= 0) continue;
+    const len = (s.value / total) * circumference;
+    svg.appendChild(
+      svgEl("circle", {
+        cx,
+        cy,
+        r,
+        fill: "none",
+        stroke: s.color,
+        "stroke-width": 20,
+        "stroke-dasharray": `${len.toFixed(2)} ${(circumference - len).toFixed(2)}`,
+        "stroke-dashoffset": (-offset).toFixed(2),
+        transform: `rotate(-90 ${cx} ${cy})`,
+      })
+    );
+    offset += len;
+  }
+
+  const centerVal = svgEl("text", {
+    x: cx,
+    y: cy - 3,
+    fill: "var(--chart-value)",
+    "font-size": 15,
+    "font-weight": 800,
+    "text-anchor": "middle",
+  });
+  centerVal.textContent = formatNum(rec.source_rows_total);
+  svg.appendChild(centerVal);
+
+  const centerLbl = svgEl("text", {
+    x: cx,
+    y: cy + 14,
+    fill: "var(--text-subtle)",
+    "font-size": 10.5,
+    "font-weight": 600,
+    "text-anchor": "middle",
+  });
+  centerLbl.textContent = "Source Rows";
+  svg.appendChild(centerLbl);
+
+  svgWrap.appendChild(svg);
+  layout.appendChild(svgWrap);
+
+  const legend = el("div", "donut-legend");
+  for (const s of slices) {
+    const row = el("div", "donut-row");
+    const left = el("div", "donut-row-left");
+    left.appendChild(el("span", `donut-swatch ${s.key}`));
+    left.appendChild(el("span", null, s.label));
+    row.appendChild(left);
+    row.appendChild(el("span", "donut-num", formatNum(s.value)));
+    legend.appendChild(row);
+  }
+  layout.appendChild(legend);
+  container.appendChild(layout);
+
+  const subset = el("div", "donut-subset-note");
+  const subLeft = el("div", "donut-row-left");
+  subLeft.appendChild(el("span", "donut-swatch corrected"));
+  subLeft.appendChild(el("span", null, "Corrected records (subset of Accepted — not added to total)"));
+  subset.appendChild(subLeft);
+  subset.appendChild(el("span", "donut-num", formatNum(corrected)));
+  container.appendChild(subset);
 }
 
 function appendMetricTile(dl, label, value) {
@@ -347,7 +562,7 @@ function renderHorizontalBarChart(container, items, ariaLabel, denominator) {
     const lbl = svgEl("text", {
       x: isSubset ? 12 : 0,
       y: y + 18,
-      fill: isSubset ? "#475569" : "#1e293b",
+      fill: "var(--chart-label)",
       "font-size": isSubset ? 11.5 : 12.2,
       "font-weight": isSubset ? 500 : 600,
     });
@@ -360,8 +575,8 @@ function renderHorizontalBarChart(container, items, ariaLabel, denominator) {
         y: y + 5,
         width: barMaxW,
         height: isSubset ? 13 : 18,
-        rx: 4,
-        fill: "#e2e8f0",
+        rx: 5,
+        fill: "var(--chart-track)",
       })
     );
 
@@ -372,8 +587,8 @@ function renderHorizontalBarChart(container, items, ariaLabel, denominator) {
           y: y + 5,
           width: barW.toFixed(1),
           height: isSubset ? 13 : 18,
-          rx: 4,
-          fill: item.color || "#0d9488",
+          rx: 5,
+          fill: item.color || "var(--chart-crimson)",
         })
       );
     }
@@ -381,7 +596,7 @@ function renderHorizontalBarChart(container, items, ariaLabel, denominator) {
     const valNode = svgEl("text", {
       x: width - 2,
       y: y + 18,
-      fill: "#0f172a",
+      fill: "var(--chart-value)",
       "font-size": 12,
       "font-weight": 700,
       "text-anchor": "end",
@@ -431,6 +646,9 @@ function renderResearchResult(container, apiResp, badgeNode) {
 function setLoadingPanel(container, badgeNode, text) {
   clearNode(container);
   const panel = el("div", "result-panel loading");
+  panel.appendChild(el("div", "skeleton-line big"));
+  panel.appendChild(el("div", "skeleton-line"));
+  panel.appendChild(el("div", "skeleton-line short"));
   panel.appendChild(el("div", "result-unit", text || "Running live query..."));
   container.appendChild(panel);
   setBadge(badgeNode, "Loading...", "badge-neutral");
@@ -779,6 +997,7 @@ async function generateReportFor(prefix) {
     if (jsonBtn) jsonBtn.disabled = false;
     if (mdBtn) mdBtn.disabled = false;
     if (printBtn) printBtn.disabled = false;
+    showToast("Reproducible research report ready");
   } finally {
     if (token === state.reportToken) {
       state.reportRunning = false;
@@ -814,12 +1033,15 @@ function clearAdvisorPanel(prefix) {
   }
 }
 
-function appendAdvisorItem(section, titleText, detailText, badgeText, badgeClass) {
+function appendAdvisorItem(section, titleText, detailText, badgeText, badgeClass, ruleId) {
   const item = el("div", "advisor-item");
   const head = el("div", "advisor-item-head");
   head.appendChild(el("span", null, titleText));
   if (badgeText) {
     head.appendChild(el("span", `badge ${badgeClass || "badge-neutral"}`, badgeText));
+  }
+  if (ruleId) {
+    head.appendChild(el("span", "rule-id-pill", ruleId));
   }
   item.appendChild(head);
   if (detailText) {
@@ -828,86 +1050,102 @@ function appendAdvisorItem(section, titleText, detailText, badgeText, badgeClass
   section.appendChild(item);
 }
 
+function makeAdvisorAccordion(title, isWarning, defaultOpen) {
+  const acc = el("details", isWarning ? "advisor-acc is-warning" : "advisor-acc");
+  if (defaultOpen) acc.open = true;
+  const sum = el("summary");
+  sum.appendChild(el("span", null, title));
+  sum.appendChild(el("span", "badge badge-neutral", isWarning ? "Review" : "Toggle"));
+  acc.appendChild(sum);
+  const body = el("div", "advisor-acc-body");
+  acc.appendChild(body);
+  return { acc, body };
+}
+
 function renderMethodologyGuidance(container, data) {
   clearNode(container);
 
-  // 1. Study definition
-  const s1 = el("div", "advisor-section");
-  s1.appendChild(el("h4", null, "1. Study Definition"));
-  appendAdvisorItem(s1, "Research Question Summary", data.research_question_summary || "");
+  // 1. Study definition (open by default)
+  const a1 = makeAdvisorAccordion("1. Study Definition", false, true);
+  appendAdvisorItem(a1.body, "Research Question Summary", data.research_question_summary || "");
   if (data.research_design) {
     appendAdvisorItem(
-      s1,
+      a1.body,
       data.research_design.classification || "Research design",
       data.research_design.description || "",
-      data.research_design.rule_id || null,
-      "badge-neutral"
+      null,
+      null,
+      data.research_design.rule_id || null
     );
   }
-  appendAdvisorItem(s1, "Population Definition", data.population_definition || "");
+  appendAdvisorItem(a1.body, "Population Definition", data.population_definition || "");
   for (const c of data.clinical_criteria || []) {
-    appendAdvisorItem(s1, c.title || c.domain, c.detail || "", c.domain || null, "badge-accent");
+    appendAdvisorItem(a1.body, c.title || c.domain, c.detail || "", c.domain || null, "badge-accent", c.rule_id || null);
   }
   if (data.temporal_definition) {
     appendAdvisorItem(
-      s1,
+      a1.body,
       `Temporal Definition: ${data.temporal_definition.title || ""}`,
-      data.temporal_definition.detail || ""
+      data.temporal_definition.detail || "",
+      null,
+      null,
+      data.temporal_definition.rule_id || null
     );
   }
-  container.appendChild(s1);
+  container.appendChild(a1.acc);
 
   // 2. What this query measures
-  const s2 = el("div", "advisor-section");
-  s2.appendChild(el("h4", null, "2. What This Query Measures"));
+  const a2 = makeAdvisorAccordion("2. What This Query Measures", false, false);
   if (data.counting_methodology) {
     appendAdvisorItem(
-      s2,
+      a2.body,
       data.counting_methodology.title || "Counting Methodology",
-      data.counting_methodology.detail || ""
+      data.counting_methodology.detail || "",
+      null,
+      null,
+      data.counting_methodology.rule_id || null
     );
   }
   for (const g of data.interpretation_guidance || []) {
     const isSup = g.scope === "supported";
     appendAdvisorItem(
-      s2,
+      a2.body,
       isSup ? "Supported interpretation" : "Not supported by this query",
       g.statement || "",
       isSup ? "Supported" : "Not Supported",
-      isSup ? "badge-ok" : "badge-warn"
+      isSup ? "badge-ok" : "badge-warn",
+      g.rule_id || null
     );
   }
-  container.appendChild(s2);
+  container.appendChild(a2.acc);
 
-  // 3. Interpretation limitations (amber warning styling)
-  const s3 = el("div", "advisor-section is-warning");
-  s3.appendChild(el("h4", null, "3. Interpretation Limitations"));
+  // 3. Interpretation limitations (open by default, amber warning styling)
+  const a3 = makeAdvisorAccordion("3. Interpretation Limitations", true, true);
   for (const lim of data.methodological_limitations || []) {
-    appendAdvisorItem(s3, lim.title || "Limitation", lim.detail || "", lim.rule_id || null, "badge-warn");
+    appendAdvisorItem(a3.body, lim.title || "Limitation", lim.detail || "", null, null, lim.rule_id || null);
   }
-  container.appendChild(s3);
+  container.appendChild(a3.acc);
 
   // 4. Suggested future research (clearly non-executable)
-  const s4 = el("div", "advisor-section");
-  s4.appendChild(el("h4", null, "4. Suggested Future Research"));
+  const a4 = makeAdvisorAccordion("4. Suggested Future Research", false, false);
   for (const fr of data.suggested_future_research || []) {
     appendAdvisorItem(
-      s4,
+      a4.body,
       fr.title || "Future design",
       fr.detail || "",
       fr.status_label || "Future research — not currently executable",
-      "badge-neutral"
+      "badge-neutral",
+      fr.rule_id || null
     );
   }
-  container.appendChild(s4);
+  container.appendChild(a4.acc);
 
   // 5. Privacy considerations
-  const s5 = el("div", "advisor-section");
-  s5.appendChild(el("h4", null, "5. Privacy Considerations"));
+  const a5 = makeAdvisorAccordion("5. Privacy Considerations", false, false);
   for (const pc of data.privacy_considerations || []) {
-    appendAdvisorItem(s5, pc.title || "Privacy safeguard", pc.detail || "");
+    appendAdvisorItem(a5.body, pc.title || "Privacy safeguard", pc.detail || "", null, null, pc.rule_id || null);
   }
-  container.appendChild(s5);
+  container.appendChild(a5.acc);
 }
 
 async function fetchAdvisorFor(prefix, queryPayload) {
@@ -994,14 +1232,16 @@ async function loadOverview() {
   const isVerifiedCurrent = d.verification_status === "current" && d.eligible_sets_agree === true;
   const patientDisplay = dp.status === "released" ? formatNum(dp.count) : "Suppressed";
 
-  kpiGrid.appendChild(makeKpiCard("Source Records", formatNum(rec.source_rows_total), "Across 4 raw CSV datasets"));
-  kpiGrid.appendChild(makeKpiCard("Accepted Records", formatNum(rec.accepted_rows_total), "Reconciled warehouse rows"));
-  kpiGrid.appendChild(makeKpiCard("Distinct Patients", patientDisplay, "Minimum cohort threshold: 10"));
+  kpiGrid.appendChild(makeKpiCard("Source Records", formatNum(rec.source_rows_total), "Across 4 raw CSV datasets", "layers", "brand"));
+  kpiGrid.appendChild(makeKpiCard("Accepted Records", formatNum(rec.accepted_rows_total), "Reconciled warehouse rows", "check", "brand"));
+  kpiGrid.appendChild(makeKpiCard("Distinct Patients", patientDisplay, "Minimum cohort threshold: 10", "users", "brand"));
   kpiGrid.appendChild(
     makeKpiCard(
       "Verification",
       isVerifiedCurrent ? "Verified" : "Unverified",
-      isVerifiedCurrent ? "Current run · sets agree" : "Review Verification tab"
+      isVerifiedCurrent ? "Current run · sets agree" : "Review Verification tab",
+      "shield",
+      isVerifiedCurrent ? "ok" : "warn"
     )
   );
 
@@ -1014,24 +1254,14 @@ async function loadOverview() {
   document.getElementById("overview-counts-note").textContent =
     "Bars show accepted clinical event rows (multiple rows per patient), not distinct patient counts.";
 
-  renderHorizontalBarChart(
-    document.getElementById("recon-chart"),
-    [
-      { label: "Accepted", value: rec.accepted_rows_total, color: "#0d9488" },
-      { label: "Rejected / Quarantined", value: rec.rejected_rows_total, color: "#d97706" },
-      { label: "Exact Duplicates", value: rec.duplicate_rows_removed, color: "#64748b" },
-      { label: "↳ Corrected (subset)", value: rec.corrected_rows_total, color: "#2563eb", isSubset: true },
-    ],
-    "Source-to-warehouse reconciliation bar chart",
-    rec.source_rows_total
-  );
+  renderReconciliationDonut(document.getElementById("recon-donut-box"), rec);
 
   renderHorizontalBarChart(
     document.getElementById("records-chart"),
     [
-      { label: "Observations", value: cr.observations, color: "#0284c7" },
-      { label: "Medications", value: cr.medications, color: "#0d9488" },
-      { label: "Conditions", value: cr.conditions, color: "#7c3aed" },
+      { label: "Observations", value: cr.observations, color: "var(--chart-crimson)" },
+      { label: "Medications", value: cr.medications, color: "var(--chart-rose)" },
+      { label: "Conditions", value: cr.conditions, color: "var(--chart-slate)" },
     ],
     "Accepted clinical event row counts"
   );
@@ -1195,10 +1425,10 @@ async function loadQuality() {
     d.all_reconciled ? "badge-ok" : "badge-warn"
   );
 
-  kpiGrid.appendChild(makeKpiCard("Unit Conversions", formatNum(lab.total_unit_conversions), "Exact Decimal normalization"));
-  kpiGrid.appendChild(makeKpiCard("Quarantined Units", formatNum(lab.total_quarantined_units), "Excluded incompatible rows"));
-  kpiGrid.appendChild(makeKpiCard("Literal Null Unit Markers", formatNum(lab.total_sentinel_null_units), "Literal 'null' unit sentinels normalized to SQL NULL (not all blank/missing units)"));
-  kpiGrid.appendChild(makeKpiCard("Redacted Free-Text Observations", formatNum(lab.total_redacted_text_observations), "Non-allowlisted values cleared"));
+  kpiGrid.appendChild(makeKpiCard("Unit Conversions", formatNum(lab.total_unit_conversions), "Exact Decimal normalization", "exchange", "brand"));
+  kpiGrid.appendChild(makeKpiCard("Quarantined Units", formatNum(lab.total_quarantined_units), "Excluded incompatible rows", "alert", "warn"));
+  kpiGrid.appendChild(makeKpiCard("Literal Null Unit Markers", formatNum(lab.total_sentinel_null_units), "Literal 'null' unit sentinels normalized to SQL NULL", "layers", "neutral"));
+  kpiGrid.appendChild(makeKpiCard("Redacted Free-Text Observations", formatNum(lab.total_redacted_text_observations), "Non-allowlisted values cleared", "shield", "neutral"));
 
   const tRows = [];
   for (const name of ["patients", "conditions", "medications", "observations"]) {
@@ -1269,10 +1499,43 @@ function updateResilienceKpis() {
   const passed = results.filter((r) => r.status === "passed").length;
   const failed = results.filter((r) => r.status === "failed" || r.status === "error").length;
 
-  grid.appendChild(makeKpiCard("Available Scenarios", formatNum(total), "Isolated synthetic ETL tests"));
-  grid.appendChild(makeKpiCard("Tests Executed", formatNum(executed), "Executed against live API"));
-  grid.appendChild(makeKpiCard("Tests Passed", formatNum(passed), "Verified against temp warehouse"));
-  grid.appendChild(makeKpiCard("Tests Failed", formatNum(failed), "Includes failed or errored runs"));
+  grid.appendChild(makeKpiCard("Available Scenarios", formatNum(total), "Isolated synthetic ETL tests", "activity", "neutral"));
+  grid.appendChild(makeKpiCard("Tests Executed", formatNum(executed), "Executed against live API", "layers", "brand"));
+  grid.appendChild(makeKpiCard("Tests Passed", formatNum(passed), "Verified against temp warehouse", "check", "ok"));
+  grid.appendChild(makeKpiCard("Tests Failed", formatNum(failed), "Includes failed or errored runs", "alert", failed > 0 ? "err" : "neutral"));
+
+  // Update CSP-safe SVG progress bar (zero .style.* mutations).
+  const lbl = document.getElementById("resilience-progress-label");
+  const bar = document.getElementById("resilience-progress-bar");
+  const fill = document.getElementById("resilience-progress-fill");
+  if (lbl) lbl.textContent = `${executed} / ${total} scenarios executed`;
+  if (bar) {
+    bar.setAttribute("aria-valuemax", String(total || 1));
+    bar.setAttribute("aria-valuenow", String(executed));
+  }
+  if (fill) {
+    clearNode(fill);
+    const pct = total > 0 ? Math.round((executed / total) * 100) : 0;
+    const svg = svgEl("svg", {
+      viewBox: "0 0 100 8",
+      preserveAspectRatio: "none",
+      class: "chart-svg",
+      "aria-hidden": "true",
+    });
+    if (pct > 0) {
+      svg.appendChild(
+        svgEl("rect", {
+          x: 0,
+          y: 0,
+          width: pct,
+          height: 8,
+          rx: 4,
+          fill: failed > 0 ? "var(--chart-rejected)" : "var(--chart-accepted)",
+        })
+      );
+    }
+    fill.appendChild(svg);
+  }
 }
 
 function applyResilienceResultToCard(res) {
@@ -1291,30 +1554,33 @@ function applyResilienceResultToCard(res) {
 
   clearNode(out);
   out.classList.remove("is-hidden");
-  out.appendChild(el("div", "safety-label", "Actual Observed Outcome"));
+  out.appendChild(el("div", "safety-label", "Observed Outcome"));
   out.appendChild(el("p", "resilience-block", res.actual_outcome || "No outcome details available."));
-
-  if (Array.isArray(res.audit_reasons) && res.audit_reasons.length > 0) {
-    const rw = el("div", "resilience-reasons");
-    for (const code of res.audit_reasons) {
-      rw.appendChild(el("span", "badge badge-neutral", code));
-    }
-    out.appendChild(rw);
-  }
 
   if (res.synthetic_metrics) {
     const m = res.synthetic_metrics;
     const mw = el("div", "resilience-metrics");
-    mw.appendChild(el("span", "badge badge-accent", `src ${m.source_rows}`));
-    mw.appendChild(el("span", "badge badge-ok", `acc ${m.accepted_rows}`));
-    if (m.rejected_rows > 0) mw.appendChild(el("span", "badge badge-warn", `rej ${m.rejected_rows}`));
-    if (m.duplicate_rows_removed > 0) mw.appendChild(el("span", "badge badge-neutral", `dup ${m.duplicate_rows_removed}`));
-    if (m.corrected_rows > 0) mw.appendChild(el("span", "badge badge-accent", `corr ${m.corrected_rows}`));
+    mw.appendChild(el("span", "badge badge-neutral", `Source: ${m.source_rows}`));
+    mw.appendChild(el("span", "badge badge-ok", `Accepted: ${m.accepted_rows}`));
+    if (m.rejected_rows > 0) mw.appendChild(el("span", "badge badge-warn", `Rejected: ${m.rejected_rows}`));
+    if (m.duplicate_rows_removed > 0) mw.appendChild(el("span", "badge badge-neutral", `Duplicates: ${m.duplicate_rows_removed}`));
+    if (m.corrected_rows > 0) mw.appendChild(el("span", "badge badge-indigo", `Corrected: ${m.corrected_rows}`));
     if (res.synthetic_elapsed_ms != null) {
-      mw.appendChild(el("span", "badge badge-neutral", `${res.synthetic_elapsed_ms} ms`));
+      mw.appendChild(el("span", "badge badge-accent", `${res.synthetic_elapsed_ms} ms`));
     }
     out.appendChild(el("div", "safety-label", "Synthetic Reconciliation"));
     out.appendChild(mw);
+  }
+
+  if (Array.isArray(res.audit_reasons) && res.audit_reasons.length > 0) {
+    const tech = el("details", "resilience-tech");
+    tech.appendChild(el("summary", null, "Technical Audit Reason Codes"));
+    const rw = el("div", "resilience-reasons");
+    for (const code of res.audit_reasons) {
+      rw.appendChild(el("span", "rule-id-pill", code));
+    }
+    tech.appendChild(rw);
+    out.appendChild(tech);
   }
 }
 
@@ -1649,6 +1915,16 @@ function switchView(viewId) {
   }
   document.getElementById("view-title").textContent = meta.title;
   document.getElementById("view-subtitle").textContent = meta.subtitle;
+  const crumb = document.getElementById("view-breadcrumb");
+  if (crumb) crumb.textContent = `${meta.group || "Workspace"} / ${meta.title}`;
+
+  // Close mobile menu after navigating.
+  const sidebar = document.getElementById("sidebar");
+  const mBtn = document.getElementById("mobile-menu-btn");
+  if (sidebar && sidebar.classList.contains("is-mobile-open")) {
+    sidebar.classList.remove("is-mobile-open");
+    if (mBtn) mBtn.setAttribute("aria-expanded", "false");
+  }
 
   document.querySelectorAll(".nav-btn").forEach((b) => {
     const active = b.dataset.view === viewId;
@@ -1766,6 +2042,7 @@ function invalidateStudioInterpretation(placeholderMsg) {
   }
   const pre = document.getElementById("studio-json-preview");
   if (pre) pre.textContent = "";
+  updateStudioStepper(1);
   clearAdvisorPanel("studio");
   clearStudioResultBox();
 }
@@ -1807,6 +2084,7 @@ function renderStudioInterpretation(apiResp) {
     pre.textContent = JSON.stringify(d.query, null, 2);
     details.classList.remove("is-hidden");
     setStudioActionButtonsEnabled(true);
+    updateStudioStepper(2);
     return;
   }
 
@@ -1892,9 +2170,11 @@ async function runStudioValidatedQuery() {
       if (resp.ok && resp.data && resp.data.status === "released") {
         state.studioReleasedQuery = Object.assign({}, state.studioQuery);
         setReportButtonEnabled("studio", true);
+        updateStudioStepper(3);
       } else {
         state.studioReleasedQuery = null;
         setReportButtonEnabled("studio", false);
+        updateStudioStepper(3);
       }
     }
   } finally {
@@ -1919,16 +2199,30 @@ function handoffStudioToResearchLab() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  initTheme();
   renderSafetyLab();
   renderStudioExamples();
   updateStudioCharCount();
   syncDependentFields();
 
+  document.getElementById("theme-toggle-btn").addEventListener("click", toggleTheme);
+  document.getElementById("sidebar-collapse-btn").addEventListener("click", () => {
+    document.getElementById("app-shell").classList.toggle("is-sidebar-collapsed");
+  });
+  document.getElementById("mobile-menu-btn").addEventListener("click", (ev) => {
+    const sidebar = document.getElementById("sidebar");
+    const open = sidebar.classList.toggle("is-mobile-open");
+    ev.currentTarget.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+
   document.querySelectorAll(".nav-btn").forEach((btn) => {
     btn.addEventListener("click", () => switchView(btn.dataset.view));
   });
 
-  document.getElementById("refresh-btn").addEventListener("click", refreshAll);
+  document.getElementById("refresh-btn").addEventListener("click", async () => {
+    await refreshAll();
+    showToast("Workspace data refreshed");
+  });
 
   document.getElementById("goto-research-btn").addEventListener("click", () => {
     switchView("research");
@@ -2042,7 +2336,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("lab-advisor-details").addEventListener("toggle", (ev) => {
     if (ev.currentTarget.open) {
       const content = document.getElementById("lab-advisor-content");
-      if (content && !content.querySelector(".advisor-section")) {
+      if (content && !content.querySelector(".advisor-acc")) {
         fetchAdvisorFor("lab", getCurrentLabQueryPayload());
       }
     }
@@ -2050,7 +2344,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("studio-advisor-details").addEventListener("toggle", (ev) => {
     if (ev.currentTarget.open && state.studioQuery && state.studioStatus === "ready") {
       const content = document.getElementById("studio-advisor-content");
-      if (content && !content.querySelector(".advisor-section")) {
+      if (content && !content.querySelector(".advisor-acc")) {
         fetchAdvisorFor("studio", state.studioQuery);
       }
     }
@@ -2069,6 +2363,7 @@ document.addEventListener("DOMContentLoaded", () => {
       "application/json;charset=utf-8",
       JSON.stringify(state.activeReport, null, 2)
     );
+    showToast("Downloaded cohortiq-research-report.json");
   });
   document.getElementById("report-md-btn").addEventListener("click", () => {
     if (!state.activeReport) return;
@@ -2077,6 +2372,7 @@ document.addEventListener("DOMContentLoaded", () => {
       "text/markdown;charset=utf-8",
       buildReportMarkdown(state.activeReport)
     );
+    showToast("Downloaded cohortiq-research-report.md");
   });
 
   refreshAll();
