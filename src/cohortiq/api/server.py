@@ -214,6 +214,7 @@ class CohortIQRequestHandler(BaseHTTPRequestHandler):
                     route,
                     body,
                     db_path=self.server.db_path,
+                    reports_dir=self.server.reports_dir,
                     query_semaphore=self.server.query_semaphore,
                     resilience_semaphore=self.server.resilience_semaphore,
                 )

@@ -24,6 +24,10 @@ from cohortiq.research.interpreter import interpret_question
 from cohortiq.research.methodology import generate_methodology_from_dict
 from cohortiq.research.models import CohortQuerySpec, QueryValidationError
 from cohortiq.research.presets import PRESETS, get_preset
+from cohortiq.research.reporting import (
+    generate_research_report,
+    validate_report_query_dict,
+)
 from cohortiq.resilience.runner import (
     SCENARIO_MAP,
     list_scenarios,
@@ -41,6 +45,7 @@ ALLOWED_ROUTES: dict[str, tuple[str, ...]] = {
     "/api/research/query": ("POST",),
     "/api/research/interpret": ("POST",),
     "/api/research/methodology": ("POST",),
+    "/api/research/report": ("POST",),
     "/api/quality": ("GET",),
     "/api/privacy": ("GET",),
     "/api/verification": ("GET",),
@@ -155,9 +160,35 @@ def handle_post_route(
     body: dict[str, Any],
     *,
     db_path: Path,
+    reports_dir: Path | None = None,
     query_semaphore: threading.Semaphore,
     resilience_semaphore: threading.Semaphore | None = None,
 ) -> tuple[int, dict[str, Any]]:
+    if route == "/api/research/report":
+        try:
+            spec = validate_report_query_dict(body)
+        except QueryValidationError:
+            return 400, error_response(
+                "INVALID_QUERY",
+                "The supplied research query criteria are invalid for report generation.",
+            )
+        acquired = query_semaphore.acquire(timeout=2.0)
+        if not acquired:
+            return 503, error_response("SERVER_BUSY", "Research query engine is currently busy.")
+        try:
+            report_or_suppressed = generate_research_report(
+                db_path=db_path,
+                reports_dir=reports_dir if reports_dir is not None else Path("reports"),
+                spec=spec,
+                timeout_seconds=QUERY_TIMEOUT_SECONDS,
+            )
+        except FileNotFoundError:
+            return 503, error_response("WAREHOUSE_UNAVAILABLE", "Warehouse database is unavailable.")
+        except RuntimeError:
+            return 500, error_response("QUERY_ERROR", "Unable to complete the requested research report.")
+        finally:
+            query_semaphore.release()
+        return 200, report_or_suppressed
     if route == "/api/resilience/run":
         keys = set(body.keys())
         if keys == {"run_all"} and body.get("run_all") is True:

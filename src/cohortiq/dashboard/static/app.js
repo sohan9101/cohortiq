@@ -199,6 +199,11 @@ const state = {
   studioRunning: false,
   labMethodologyToken: 0,
   studioMethodologyToken: 0,
+  labReleasedQuery: null,
+  studioReleasedQuery: null,
+  activeReport: null,
+  reportToken: 0,
+  reportRunning: false,
 };
 
 function el(tag, className, text) {
@@ -433,12 +438,354 @@ function setLoadingPanel(container, badgeNode, text) {
 
 function clearResearchResult() {
   state.activeQueryToken += 1;
+  state.labReleasedQuery = null;
+  setReportButtonEnabled("lab", false);
+  closeAndClearReportPreview();
   const out = document.getElementById("research-result-box");
   clearNode(out);
   out.className = "result-empty";
   out.textContent = "Criteria updated. Run the query to view the updated privacy-guarded result.";
   setBadge(document.getElementById("research-result-badge"), "Ready", "badge-neutral");
   clearAdvisorPanel("lab");
+}
+
+/* Reproducible Research Reports (authoritative server-side generation & safe exports) */
+function setReportButtonEnabled(prefix, enabled) {
+  const btn = document.getElementById(`${prefix}-report-btn`);
+  if (btn) btn.disabled = !enabled;
+}
+
+function closeAndClearReportPreview() {
+  state.reportToken += 1;
+  state.activeReport = null;
+  state.reportRunning = false;
+  const panel = document.getElementById("report-preview-panel");
+  const doc = document.getElementById("report-document");
+  const err = document.getElementById("report-error-banner");
+  if (panel) panel.classList.add("is-hidden");
+  if (doc) clearNode(doc);
+  if (err) {
+    err.textContent = "";
+    err.classList.add("is-hidden");
+  }
+  const jsonBtn = document.getElementById("report-json-btn");
+  const mdBtn = document.getElementById("report-md-btn");
+  const printBtn = document.getElementById("report-print-btn");
+  if (jsonBtn) jsonBtn.disabled = true;
+  if (mdBtn) mdBtn.disabled = true;
+  if (printBtn) printBtn.disabled = true;
+}
+
+function escapeMd(value) {
+  return String(value == null ? "" : value).replace(/([\\*_`[\]<>#|])/g, "\\$1");
+}
+
+function triggerSafeDownload(filename, mimeType, content) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function buildReportMarkdown(report) {
+  const meta = report.report_metadata || {};
+  const finding = report.research_finding || {};
+  const ver = report.verification || {};
+  const meth = report.methodology || {};
+  const priv = report.privacy_safeguards || {};
+  const repro = report.reproducibility || {};
+
+  const lines = [
+    "# CohortIQ Reproducible Research Report",
+    "",
+    `> ${escapeMd(meta.dataset_notice || "")}`,
+    "",
+    "## Report Identification",
+    `- **Platform:** ${escapeMd(meta.platform || "CohortIQ")}`,
+    `- **Report Schema Version:** ${escapeMd(meta.report_schema_version || "")}`,
+    `- **Generated (UTC):** ${escapeMd(meta.generated_at_utc || "")}`,
+    `- **Warehouse Run ID:** \`${escapeMd(meta.warehouse_run_id || "")}\``,
+    `- **Warehouse Schema Version:** ${escapeMd(meta.warehouse_schema_version || "")}`,
+    `- **Query Fingerprint:** \`${escapeMd(meta.query_fingerprint || "")}\``,
+    "",
+    "## Research Objective",
+    escapeMd(report.research_objective || ""),
+    "",
+    "## Cohort Definition",
+    "| Domain | Criterion | Rule |",
+    "| --- | --- | --- |",
+  ];
+  for (const row of report.cohort_definition || []) {
+    lines.push(`| ${escapeMd(row.domain)} | ${escapeMd(row.criterion)} | ${escapeMd(row.rule)} |`);
+  }
+
+  lines.push(
+    "",
+    "## Research Finding",
+    `- **Released Count:** **${escapeMd(finding.count)}** ${escapeMd(finding.unit || "Distinct eligible patients")}`,
+    `- **Interpretation:** ${escapeMd(finding.interpretation || "")}`,
+    "",
+    "## Verification Status",
+    `- **Status:** ${escapeMd(ver.status || "")}`,
+    `- **Scope:** ${escapeMd(ver.scope || "")}`,
+    `- **Details:** ${escapeMd(ver.message || "")}`,
+    "",
+    "## Research Methodology",
+    `_${escapeMd(meth.disclaimer || "")}_`,
+    ""
+  );
+  if (meth.research_design) {
+    lines.push(`- **Design Classification:** ${escapeMd(meth.research_design.classification)} (\`${escapeMd(meth.research_design.rule_id)}\`)`);
+    lines.push(`- **Design Description:** ${escapeMd(meth.research_design.description)}`);
+  }
+  lines.push("", "### Interpretation Limitations");
+  for (const lim of meth.methodological_limitations || []) {
+    lines.push(`- **${escapeMd(lim.title)}** (\`${escapeMd(lim.rule_id)}\`): ${escapeMd(lim.detail)}`);
+  }
+  lines.push("", "### Suggested Future Research (Not Currently Executable)");
+  for (const fr of meth.suggested_future_research || []) {
+    lines.push(`- **${escapeMd(fr.title)}** — ${escapeMd(fr.detail)}`);
+  }
+
+  lines.push("", "## Privacy Safeguards");
+  lines.push(`- **Minimum Cohort Threshold:** k = ${escapeMd(priv.minimum_cohort_size)}`);
+  for (const ctrl of priv.controls || []) {
+    lines.push(`- ${escapeMd(ctrl)}`);
+  }
+  for (const plim of priv.limitations || []) {
+    lines.push(`- Limitation: ${escapeMd(plim)}`);
+  }
+
+  lines.push(
+    "",
+    "## Reproducibility",
+    escapeMd(repro.note || ""),
+    "",
+    "```json",
+    JSON.stringify(repro.canonical_query || {}, null, 2),
+    "```",
+    ""
+  );
+  return lines.join("\n");
+}
+
+function renderReportPreview(report) {
+  const doc = document.getElementById("report-document");
+  if (!doc) return;
+  clearNode(doc);
+
+  const meta = report.report_metadata || {};
+  const finding = report.research_finding || {};
+  const ver = report.verification || {};
+  const meth = report.methodology || {};
+  const priv = report.privacy_safeguards || {};
+  const repro = report.reproducibility || {};
+
+  // Header
+  const header = el("div", "report-header");
+  const titleWrap = el("div");
+  titleWrap.appendChild(el("div", "report-brand", "CohortIQ Research Report"));
+  titleWrap.appendChild(el("div", "report-subtitle", meta.dataset_notice || ""));
+  header.appendChild(titleWrap);
+  header.appendChild(el("span", "badge badge-accent", `Schema v${meta.report_schema_version || "1.0.0"}`));
+  doc.appendChild(header);
+
+  // Identification metadata grid
+  const metaGrid = el("div", "report-meta-grid");
+  const addMeta = (lbl, val, isCode) => {
+    const item = el("div", "report-meta-item");
+    item.appendChild(el("strong", null, lbl));
+    item.appendChild(isCode ? el("code", null, val || "—") : el("span", null, val || "—"));
+    metaGrid.appendChild(item);
+  };
+  addMeta("Generated (UTC)", meta.generated_at_utc, false);
+  addMeta("Warehouse Run ID", meta.warehouse_run_id, true);
+  addMeta("Warehouse Schema", meta.warehouse_schema_version, false);
+  addMeta("Canonical Query Fingerprint", meta.query_fingerprint, true);
+  doc.appendChild(metaGrid);
+
+  // Objective
+  const secObj = el("div", "report-section");
+  secObj.appendChild(el("h3", null, "Research Objective"));
+  secObj.appendChild(el("p", "prose", report.research_objective || ""));
+  doc.appendChild(secObj);
+
+  // Finding
+  const findingBox = el("div", "report-finding-box");
+  findingBox.appendChild(el("div", "report-finding-count", formatNum(finding.count)));
+  findingBox.appendChild(el("div", "report-finding-label", finding.unit || "Distinct eligible patients"));
+  findingBox.appendChild(el("p", "prose", finding.interpretation || ""));
+  doc.appendChild(findingBox);
+
+  // Cohort definition table
+  const secDef = el("div", "report-section");
+  secDef.appendChild(el("h3", null, "Cohort Definition"));
+  const wrap = el("div", "table-wrap");
+  const tbl = el("table", "data-table");
+  const thead = el("thead");
+  const htr = el("tr");
+  ["Domain", "Criterion", "Rule"].forEach((h) => htr.appendChild(el("th", null, h)));
+  thead.appendChild(htr);
+  tbl.appendChild(thead);
+  const tbody = el("tbody");
+  for (const row of report.cohort_definition || []) {
+    const tr = el("tr");
+    tr.appendChild(el("td", null, row.domain || ""));
+    tr.appendChild(el("td", null, row.criterion || ""));
+    tr.appendChild(el("td", null, row.rule || ""));
+    tbody.appendChild(tr);
+  }
+  tbl.appendChild(tbody);
+  wrap.appendChild(tbl);
+  secDef.appendChild(wrap);
+  doc.appendChild(secDef);
+
+  // Verification status
+  const secVer = el("div", "report-section");
+  secVer.appendChild(el("h3", null, "Independent Verification Scope"));
+  const verBanner = el(
+    "div",
+    ver.status === "verified_current" ? "banner banner-ok" : "banner banner-warn",
+    ver.message || ""
+  );
+  secVer.appendChild(verBanner);
+  doc.appendChild(secVer);
+
+  // Methodology summary
+  const secMeth = el("div", "report-section");
+  secMeth.appendChild(el("h3", null, "Research Methodology"));
+  secMeth.appendChild(el("p", "advisor-disclaimer", meth.disclaimer || ""));
+  if (meth.research_design) {
+    appendAdvisorItem(
+      secMeth,
+      meth.research_design.classification || "Design",
+      meth.research_design.description || "",
+      meth.research_design.rule_id || null,
+      "badge-neutral"
+    );
+  }
+  doc.appendChild(secMeth);
+
+  // Amber limitations
+  const secLim = el("div", "report-section report-limitation-box");
+  secLim.appendChild(el("h3", null, "Methodological & Interpretation Limitations"));
+  const limUl = el("ul", "bullet-list");
+  for (const lim of meth.methodological_limitations || []) {
+    const li = el("li");
+    li.appendChild(el("strong", null, `${lim.title}: `));
+    li.appendChild(document.createTextNode(lim.detail || ""));
+    limUl.appendChild(li);
+  }
+  secLim.appendChild(limUl);
+  doc.appendChild(secLim);
+
+  // Future research
+  const secFut = el("div", "report-section");
+  secFut.appendChild(el("h3", null, "Suggested Future Research (Not Currently Executable)"));
+  const futUl = el("ul", "bullet-list");
+  for (const fr of meth.suggested_future_research || []) {
+    const li = el("li");
+    li.appendChild(el("strong", null, `${fr.title}: `));
+    li.appendChild(document.createTextNode(fr.detail || ""));
+    futUl.appendChild(li);
+  }
+  secFut.appendChild(futUl);
+  doc.appendChild(secFut);
+
+  // Privacy safeguards
+  const secPriv = el("div", "report-section");
+  secPriv.appendChild(el("h3", null, "Privacy Safeguards & Governance"));
+  const privUl = el("ul", "bullet-list");
+  for (const c of priv.controls || []) privUl.appendChild(el("li", null, c));
+  for (const l of priv.limitations || []) privUl.appendChild(el("li", null, l));
+  secPriv.appendChild(privUl);
+  doc.appendChild(secPriv);
+
+  // Reproducibility canonical query
+  const secRepro = el("div", "report-section");
+  secRepro.appendChild(el("h3", null, "Reproducibility"));
+  secRepro.appendChild(el("p", "muted", repro.note || ""));
+  secRepro.appendChild(el("pre", "code-block", JSON.stringify(repro.canonical_query || {}, null, 2)));
+  doc.appendChild(secRepro);
+
+  doc.appendChild(
+    el(
+      "div",
+      "report-footer-note",
+      "Generated on demand by CohortIQ local demonstration server. Not persisted server-side. No HIPAA, GDPR, or clinical compliance claimed."
+    )
+  );
+}
+
+async function generateReportFor(prefix) {
+  const releasedQuery = prefix === "lab" ? state.labReleasedQuery : state.studioReleasedQuery;
+  if (!releasedQuery || state.reportRunning) return;
+
+  const token = ++state.reportToken;
+  state.reportRunning = true;
+  const triggerBtn = document.getElementById(`${prefix}-report-btn`);
+  const panel = document.getElementById("report-preview-panel");
+  const doc = document.getElementById("report-document");
+  const err = document.getElementById("report-error-banner");
+  const badge = document.getElementById("report-status-badge");
+  const jsonBtn = document.getElementById("report-json-btn");
+  const mdBtn = document.getElementById("report-md-btn");
+  const printBtn = document.getElementById("report-print-btn");
+
+  if (triggerBtn) triggerBtn.disabled = true;
+  if (jsonBtn) jsonBtn.disabled = true;
+  if (mdBtn) mdBtn.disabled = true;
+  if (printBtn) printBtn.disabled = true;
+  if (err) {
+    err.textContent = "";
+    err.classList.add("is-hidden");
+  }
+  panel.classList.remove("is-hidden");
+  setBadge(badge, "Generating...", "badge-neutral");
+  clearNode(doc);
+  doc.appendChild(el("p", "muted", "Executing authoritative query through the privacy guard and building report..."));
+  panel.scrollIntoView({ behavior: "smooth", block: "start" });
+
+  try {
+    const resp = await apiRequest("POST", "/api/research/report", releasedQuery);
+    if (token !== state.reportToken) return;
+
+    if (!resp.ok || !resp.data || resp.data.status === "error") {
+      clearNode(doc);
+      err.textContent = (resp.data && resp.data.message) || "Unable to generate the research report.";
+      err.classList.remove("is-hidden");
+      setBadge(badge, "Error", "badge-err");
+      return;
+    }
+
+    if (resp.data.status === "suppressed") {
+      clearNode(doc);
+      const supBox = el("div", "banner banner-warn");
+      supBox.textContent = resp.data.message || "Result withheld because it does not meet the minimum cohort size.";
+      doc.appendChild(supBox);
+      setBadge(badge, "Suppressed", "badge-warn");
+      state.activeReport = null;
+      return;
+    }
+
+    state.activeReport = resp.data;
+    renderReportPreview(resp.data);
+    setBadge(badge, "Authoritative Report", "badge-ok");
+    if (jsonBtn) jsonBtn.disabled = false;
+    if (mdBtn) mdBtn.disabled = false;
+    if (printBtn) printBtn.disabled = false;
+  } finally {
+    if (token === state.reportToken) {
+      state.reportRunning = false;
+      const stillReleased = prefix === "lab" ? state.labReleasedQuery : state.studioReleasedQuery;
+      setReportButtonEnabled(prefix, Boolean(stillReleased));
+    }
+  }
 }
 
 /* Research Methodology Advisor (criteria-only, zero DB queries) */
@@ -1297,6 +1644,9 @@ function buildCustomQueryPayload() {
 function switchView(viewId) {
   const meta = VIEW_META[viewId];
   if (!meta) return;
+  if (viewId !== "research" && viewId !== "studio") {
+    closeAndClearReportPreview();
+  }
   document.getElementById("view-title").textContent = meta.title;
   document.getElementById("view-subtitle").textContent = meta.subtitle;
 
@@ -1367,6 +1717,9 @@ function setStudioActionButtonsEnabled(enabled) {
 }
 
 function clearStudioResultBox(text) {
+  state.studioReleasedQuery = null;
+  setReportButtonEnabled("studio", false);
+  closeAndClearReportPreview();
   const out = document.getElementById("studio-result-box");
   if (!out) return;
   clearNode(out);
@@ -1536,6 +1889,13 @@ async function runStudioValidatedQuery() {
     const resp = await apiRequest("POST", "/api/research/query", state.studioQuery);
     if (token === state.studioRunToken) {
       renderResearchResult(out, resp, badge);
+      if (resp.ok && resp.data && resp.data.status === "released") {
+        state.studioReleasedQuery = Object.assign({}, state.studioQuery);
+        setReportButtonEnabled("studio", true);
+      } else {
+        state.studioReleasedQuery = null;
+        setReportButtonEnabled("studio", false);
+      }
     }
   } finally {
     state.studioRunning = false;
@@ -1618,13 +1978,22 @@ document.addEventListener("DOMContentLoaded", () => {
     btn.disabled = true;
     setLoadingPanel(out, badge, "Running cohort query...");
 
+    const executedQuery = getCurrentLabQueryPayload();
+    state.labReleasedQuery = null;
+    setReportButtonEnabled("lab", false);
+    closeAndClearReportPreview();
+
     const r =
       state.selectedPresetId && !state.isCustomDirty
         ? await apiRequest("POST", "/api/research/preset", { preset: state.selectedPresetId })
-        : await apiRequest("POST", "/api/research/query", buildCustomQueryPayload());
+        : await apiRequest("POST", "/api/research/query", executedQuery);
 
     if (token === state.activeQueryToken) {
       renderResearchResult(out, r, badge);
+      if (r.ok && r.data && r.data.status === "released" && Object.keys(executedQuery).length > 0) {
+        state.labReleasedQuery = Object.assign({}, executedQuery);
+        setReportButtonEnabled("lab", true);
+      }
     }
     btn.disabled = false;
   });
@@ -1685,6 +2054,29 @@ document.addEventListener("DOMContentLoaded", () => {
         fetchAdvisorFor("studio", state.studioQuery);
       }
     }
+  });
+
+  document.getElementById("lab-report-btn").addEventListener("click", () => generateReportFor("lab"));
+  document.getElementById("studio-report-btn").addEventListener("click", () => generateReportFor("studio"));
+  document.getElementById("report-close-btn").addEventListener("click", closeAndClearReportPreview);
+  document.getElementById("report-print-btn").addEventListener("click", () => {
+    if (state.activeReport) window.print();
+  });
+  document.getElementById("report-json-btn").addEventListener("click", () => {
+    if (!state.activeReport) return;
+    triggerSafeDownload(
+      "cohortiq-research-report.json",
+      "application/json;charset=utf-8",
+      JSON.stringify(state.activeReport, null, 2)
+    );
+  });
+  document.getElementById("report-md-btn").addEventListener("click", () => {
+    if (!state.activeReport) return;
+    triggerSafeDownload(
+      "cohortiq-research-report.md",
+      "text/markdown;charset=utf-8",
+      buildReportMarkdown(state.activeReport)
+    );
   });
 
   refreshAll();

@@ -314,3 +314,25 @@ All 13 diagnostics in `src/cohortiq/profiler.py` originated from the obsolete Du
 - **Browser QA blocker:** Automated Chrome inspection remains unavailable (`DevToolsActivePort` missing). Local server restarted at `http://127.0.0.1:8000` for manual review.
 - **Uncommitted:** Phase 5.3 remains uncommitted awaiting explicit approval. Do not commit or push yet.
 
+---
+
+## Phase 5.4: Reproducible Research Reports (2026-12-28)
+
+### Phase 5.3 Checkpoint
+- Ran solo test suite (transient Windows `TCPServer.request_queue_size = 5` timeout on `test_concurrent_requests_safe` passed immediately on solo rerun `0.660 s`; `60/60` verified), `compileall` exit `0`, `git diff --check` exit `0`, zero security/PII leaks, mandatory = `66`, verification = `current` (`agree = True`), resilience `8/8`, privacy simulator `4/4`.
+- Committed Phase 5.3 cleanly on `main` at **`24b128334c53e95cdca9774fb0796f2f4c46b823`** (`24b1283`) with message `feat: add deterministic research methodology advisor` (not pushed).
+
+### Implementation Summary
+- Created `src/cohortiq/research/reporting.py` reusing `CohortQuerySpec`, `execute_cohort_query`, `generate_methodology_guidance`, `get_preset("mandatory")`, `_get_latest_pipeline_run`, `_summarize_verification`, `suppressed_research_response`, and `assert_safe_research_output`. Computes deterministic canonical SHA-256 query fingerprint (`qfp_<sha256>`), enforces exact canonical mandatory verification matching (`verified_current` vs `historical_or_unverified` vs `custom_query / not_available`), masks unrecognized custom codes in `reproducibility.canonical_query`, and returns the exact canonical 3-key suppressed response for `count < 10` (no report/fingerprint/timestamp/metadata).
+- Added `POST /api/research/report` in `src/cohortiq/api/routes.py` (passing `reports_dir` from `src/cohortiq/api/server.py`) with strict validation rejecting `name`/`description`/`count`/`question`/unknown/PII keys, `query_semaphore` concurrency control, `Cache-Control: no-store`, Host/Origin checks, zero server-side persistence, and no-echo logging.
+- Integrated **Generate Research Report** buttons, dedicated **Report Preview** panel, and three client-side exports (**Print / Save as PDF** A4 `@media print`, **Download JSON**, **Download Markdown** with control-char escaping and object URL revocation) into both **Research Lab** and **Research Studio** inside existing approved static assets (`index.html`, `app.css`, `app.js`). Enforced stale-report clearing on edit/view-switch/re-run, stale-token guards, and disabled state for suppressed/stale/unexecuted results.
+- Added `tests/test_reporting.py` (4 comprehensive unit, synthetic API, suppression, verification-scope, fingerprinting, immutability, and live smoke tests).
+
+### Verification & Status
+- **Full regression suite (solo):** `64/64` passed (`17.428 s`), `compileall` exit `0`, `git diff --check` exit `0`, zero `innerHTML`/inline styles/scripts/external URLs/personal paths.
+- **Live API outcomes:** Mandatory = `66`, verification = `current` (`agree = True`), resilience `8/8`, privacy simulator `4/4`, Research Studio examples `382 / 215 / 84 / 66`, methodology check `200 ok (16 rules)`.
+- **Live reports:** Mandatory (`qfp_fd44094242288d4af04b1ecc7d0f987224dbae5d5b72ebc73019952b66014a5e`) → `200 released 66 verified_current`; Custom T2D (`qfp_35f7c191d0feb7c62ff10fc3430cf75a72e76a654b8cee7b646c01174f71e6b9`) → `200 released 382 custom_query / not_available`; Suppressed (`SYNTHETIC_SUPPRESS_DEMO`) → `200` exact 3-key canonical suppressed payload.
+- **Main warehouse & HMAC key:** Byte-for-byte unchanged (`run_id = 3c6db7523a4c47b595715f012940a02c`).
+- **Browser QA blocker:** Automated Chrome inspection remains unavailable (`DevToolsActivePort` missing). Local server restarted at `http://127.0.0.1:8000` for manual review.
+- **Uncommitted:** Phase 5.4 changes remain uncommitted awaiting explicit approval. Do not commit or push yet.
+

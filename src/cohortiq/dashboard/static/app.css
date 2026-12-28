@@ -999,6 +999,193 @@ select:focus-visible,
   color: #78350f;
 }
 
+/* Reproducible Research Report Preview & Print */
+.report-trigger-row {
+  margin-top: 12px;
+}
+
+.report-preview-panel {
+  margin-top: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.report-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.report-toolbar-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+}
+
+.report-document {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px 26px;
+}
+
+.report-header {
+  border-bottom: 2px solid var(--sidebar);
+  padding-bottom: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.report-brand {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--sidebar);
+  letter-spacing: -0.02em;
+}
+
+.report-subtitle {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.report-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+  font-size: 12px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.report-meta-item strong {
+  color: var(--subtle);
+  text-transform: uppercase;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  display: block;
+}
+
+.report-meta-item code {
+  word-break: break-all;
+}
+
+.report-finding-box {
+  background: #f0fdfa;
+  border: 1.5px solid #5eead4;
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.report-finding-count {
+  font-size: 36px;
+  font-weight: 800;
+  color: var(--accent-dark);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-finding-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+  margin-top: 2px;
+}
+
+.report-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.report-section h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--sidebar);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 4px;
+}
+
+.report-limitation-box {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 9px;
+  padding: 12px 14px;
+}
+
+.report-limitation-box h3 {
+  color: var(--warn-text);
+  border-bottom-color: #fde68a;
+}
+
+.report-footer-note {
+  font-size: 11.5px;
+  color: var(--subtle);
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+@page {
+  size: A4;
+  margin: 14mm;
+}
+
+@media print {
+  html, body {
+    background: #ffffff;
+    font-size: 11pt;
+  }
+  .app-shell {
+    display: block;
+  }
+  .sidebar,
+  .topbar,
+  #global-alert,
+  .view,
+  .report-toolbar,
+  #report-error-banner {
+    display: none !important;
+  }
+  .content {
+    max-width: none;
+    padding: 0;
+    margin: 0;
+  }
+  .report-preview-panel {
+    display: block !important;
+    margin: 0;
+  }
+  .report-document {
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+  .report-section,
+  .report-finding-box,
+  .report-limitation-box,
+  .report-meta-grid {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
 /* Resilience Lab */
 .resilience-grid {
   display: grid;

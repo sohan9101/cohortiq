@@ -101,6 +101,7 @@ Local loopback-only (`127.0.0.1`) demonstration server built exclusively on Pyth
 | `POST` | `/api/research/query` | Execute a validated custom JSON cohort query |
 | `POST` | `/api/research/interpret` | Deterministically translate a supported clinical question into a validated query spec (zero DB access or auto-execution) |
 | `POST` | `/api/research/methodology` | Generate deterministic research methodology guidance from validated query criteria only (zero DB access or counts) |
+| `POST` | `/api/research/report` | Execute a validated query through the privacy guard and return a reproducible report (or canonical 3-key suppression for `k < 10`) |
 | `GET` | `/api/quality` | Allowlisted ETL reconciliation, normalization, and quarantine summaries |
 | `GET` | `/api/privacy` | Threshold, pseudonymization, differencing risk, and limitations |
 | `GET` | `/api/verification` | Independent verification summary (run-linkage check & suppression) |
@@ -156,6 +157,20 @@ Research Methodology Advisor ([methodology.py](src/cohortiq/research/methodology
 - **Strict input contract:** Accepts only structured `CohortQuerySpec` clinical criteria (rejecting free-text `name`/`description`, unknown keys, raw questions, SQL, counts, and patient-targeting filters with `400 INVALID_QUERY` and zero input echo).
 - **Rule-based conditional sections (with stable `rule_id`s):** Research question summary, research design classification (`DESIGN_DESCRIPTIVE_COHORT` vs `DESIGN_TEMP_ANCHORED_COHORT`), population definition, clinical criteria (diagnosis, medication incl. metformin combination normalization, exact calendar age + March 1 leap-day rule, numeric observation), temporal definition (`strictly after`/`before` with same-day exclusion vs `any` vs N/A), distinct-patient counting methodology, supported vs not-supported interpretation guidance, methodological limitations (amber-styled in UI), explicitly non-executable future research suggestions, and privacy considerations (`k >= 10`, criteria-only generation, residual differencing risk).
 - **Privacy & state isolation:** Guidance never inspects or depends on cohort size, never touches the canonical suppressed payload, clears stale guidance immediately when criteria change, and guards async responses with stale-token checks.
+
+## Phase 5.4 Reproducible Research Reports
+
+Reproducible Research Reports ([reporting.py](src/cohortiq/research/reporting.py), `POST /api/research/report`, integrated inside both **Research Lab** and **Research Studio**) convert validated clinical queries and authoritative server-side aggregate results into portable, privacy-guarded research documentation.
+
+- **Authoritative execution & strict suppression:** Re-executes the validated query server-side through the existing read-only privacy guard (`execute_cohort_query`). Never trusts client-supplied counts, verification statuses, methodology text, or original free-text questions. For any cohort `< 10` (including `0`), returns the exact canonical 3-key suppressed response (`status`, `count=null`, `message`) — no report document, no fingerprint, no timestamp, and no metadata.
+- **Released report contents (`report_schema_version = "1.0.0"`):** Report identification (UTC timestamp, `warehouse_run_id`, `warehouse_schema_version`, deterministic canonical query SHA-256 fingerprint `qfp_<sha256>`, synthetic dataset disclaimer), approved research objective, structured cohort definition table, released aggregate finding (distinct eligible patients only), reused deterministic methodology guidance & limitations, accurately scoped verification status, privacy safeguards, and reproducibility metadata (canonical validated query JSON without raw data, secrets, SQL, or patient sets).
+- **Accurate verification scope:** Attaches `verified_current` only when the query exactly matches the canonical mandatory preset **and** `research_verification.json` matches the active `warehouse_run_id` with confirmed patient-set agreement. Non-mandatory/custom queries state explicitly that independent raw-CSV verification is not available for that specific query.
+- **Export formats (client-side, zero new dependencies, not persisted server-side):**
+  - **Printable HTML / Save as PDF** (`window.print()` with A4 `@media print` CSS hiding navigation, controls, and unrelated views).
+  - **JSON** (`cohortiq-research-report.json`, temporary object URL revoked after download).
+  - **Markdown** (`cohortiq-research-report.md`, safely escaped Markdown control characters, temporary object URL revoked after download).
+- **Security & limitations:** Rejects free-text `name`/`description`, client-supplied `count`, raw `question`, unknown keys, and patient-targeting filters (`400 INVALID_QUERY`, zero echo). Preserves Host/Origin checks, `Cache-Control: no-store`, strict CSP, and zero `innerHTML`/inline styles/external URLs. Local hackathon demo only — no HIPAA, GDPR, or clinical compliance claims.
+- **Replay limitation for masked custom criteria:** To prevent arbitrary string echo, unrecognized custom diagnosis codes, medication codes, generic ingredients, observation codes, or units are masked as `"<custom>"` in `reproducibility.canonical_query` (while `query_fingerprint` hashes the unmasked validated query). Reports containing `"<custom>"` therefore cannot be replayed directly from the exported JSON alone without supplying the original authorized code values.
 
 ## Privacy & Data Governance Notice
 

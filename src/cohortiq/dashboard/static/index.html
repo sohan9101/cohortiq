@@ -289,6 +289,9 @@
               <div id="research-result-box" class="result-empty" aria-live="polite">
                 Select a preset or build a custom query, then run it to view the privacy-guarded distinct patient count.
               </div>
+              <div class="action-row report-trigger-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="lab-report-btn" disabled>Generate Research Report</button>
+              </div>
               <div class="policy-mini">
                 <h3>Privacy Safeguards Applied</h3>
                 <ul class="bullet-list">
@@ -395,6 +398,9 @@
               </div>
               <div id="studio-result-box" class="result-empty" aria-live="polite">
                 Interpretation never executes queries automatically. Confirm a <strong>ready</strong> interpretation and click <strong>Run Validated Query</strong>.
+              </div>
+              <div class="action-row report-trigger-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="studio-report-btn" disabled>Generate Research Report</button>
               </div>
               <div class="policy-mini">
                 <h3>Studio Safeguards</h3>
@@ -738,6 +744,7 @@ python -m unittest discover -s tests -v</pre>
                 <tr><td><code>POST</code></td><td><code>/api/research/query</code></td><td>Execute a parameterized custom cohort query (no arbitrary SQL or PII filters).</td></tr>
                 <tr><td><code>POST</code></td><td><code>/api/research/interpret</code></td><td>Deterministically translate a supported clinical question into a validated query spec (zero DB access or auto-execution).</td></tr>
                 <tr><td><code>POST</code></td><td><code>/api/research/methodology</code></td><td>Generate deterministic research methodology guidance from validated query criteria only (zero DB access or counts).</td></tr>
+                <tr><td><code>POST</code></td><td><code>/api/research/report</code></td><td>Execute a validated query through the privacy guard and return a reproducible report (or canonical 3-key suppression for k &lt; 10).</td></tr>
                 <tr><td><code>GET</code></td><td><code>/api/quality</code></td><td>Allowlisted ETL reconciliation, normalization, and quarantine summaries.</td></tr>
                 <tr><td><code>GET</code></td><td><code>/api/privacy</code></td><td>Privacy threshold, pseudonymization policy, threats, and mitigations.</td></tr>
                 <tr><td><code>GET</code></td><td><code>/api/verification</code></td><td>Run-linked independent verification summary with disclosure controls.</td></tr>
@@ -747,6 +754,24 @@ python -m unittest discover -s tests -v</pre>
             </table>
           </div>
         </article>
+      </section>
+
+      <!-- DEDICATED REPRODUCIBLE RESEARCH REPORT PREVIEW (printable A4) -->
+      <section class="report-preview-panel is-hidden" id="report-preview-panel" aria-label="Reproducible research report preview" aria-live="polite">
+        <div class="report-toolbar">
+          <div class="report-toolbar-title">
+            <strong>Reproducible Research Report</strong>
+            <span class="badge badge-ok" id="report-status-badge">Authoritative</span>
+          </div>
+          <div class="head-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="report-print-btn">Print / Save as PDF</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="report-json-btn">Download JSON</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="report-md-btn">Download Markdown</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="report-close-btn">Close Preview</button>
+          </div>
+        </div>
+        <div id="report-error-banner" class="banner banner-error is-hidden" role="alert"></div>
+        <article class="card report-document" id="report-document"></article>
       </section>
     </main>
   </div>
