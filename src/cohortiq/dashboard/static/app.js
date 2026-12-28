@@ -9,6 +9,10 @@ const VIEW_META = {
     title: "Research Lab",
     subtitle: "Select a preset or customize validated filters under minimum-cohort suppression.",
   },
+  studio: {
+    title: "Intelligent Research Studio",
+    subtitle: "Deterministic rule-based translation of supported clinical questions into validated cohort criteria.",
+  },
   quality: {
     title: "Data Quality",
     subtitle: "Reconciliation accounting, terminology coverage, unit normalization, and quarantines.",
@@ -150,6 +154,31 @@ const SAFETY_TESTS = [
   },
 ];
 
+const STUDIO_MAX_LEN = 500;
+const STUDIO_SUGGESTED_QUESTIONS = [
+  {
+    id: "type2_diabetes",
+    label: "Type 2 diabetes count",
+    question: "How many patients have type 2 diabetes?",
+  },
+  {
+    id: "metformin_patients",
+    label: "Metformin count",
+    question: "How many patients were prescribed metformin?",
+  },
+  {
+    id: "hba1c_gt_6_5",
+    label: "HbA1c above 6.5%",
+    question: "How many patients have at least one HbA1c above 6.5%?",
+  },
+  {
+    id: "mandatory",
+    label: "Mandatory research question",
+    question:
+      "How many patients aged 18 or over when they started metformin, with type 2 diabetes, had at least one HbA1c above 5.7% after their first metformin date?",
+  },
+];
+
 const SVG_NS = "http://www.w3.org/2000/svg";
 const fmt = new Intl.NumberFormat("en-US");
 
@@ -163,6 +192,11 @@ const state = {
   resilienceResults: {},
   resilienceRunning: false,
   activeResilienceToken: 0,
+  studioQuery: null,
+  studioStatus: null,
+  studioInterpretToken: 0,
+  studioRunToken: 0,
+  studioRunning: false,
 };
 
 function el(tag, className, text) {
@@ -1118,8 +1152,238 @@ async function refreshAll() {
   ]);
 }
 
+function renderStudioExamples() {
+  const container = document.getElementById("studio-examples");
+  if (!container) return;
+  clearNode(container);
+  for (const item of STUDIO_SUGGESTED_QUESTIONS) {
+    const chip = el("button", "studio-chip", item.label);
+    chip.type = "button";
+    chip.addEventListener("click", () => {
+      const textarea = document.getElementById("studio-question");
+      textarea.value = item.question;
+      updateStudioCharCount();
+      invalidateStudioInterpretation("Question updated. Click Interpret Question to validate before running.");
+      textarea.focus();
+    });
+    container.appendChild(chip);
+  }
+}
+
+function updateStudioCharCount() {
+  const textarea = document.getElementById("studio-question");
+  const badge = document.getElementById("studio-char-count");
+  if (!textarea || !badge) return;
+  const len = textarea.value.length;
+  setBadge(
+    badge,
+    `${len} / ${STUDIO_MAX_LEN}`,
+    len > STUDIO_MAX_LEN ? "badge-err" : len > STUDIO_MAX_LEN - 40 ? "badge-warn" : "badge-neutral"
+  );
+}
+
+function setStudioActionButtonsEnabled(enabled) {
+  const runBtn = document.getElementById("studio-run-btn");
+  const openBtn = document.getElementById("studio-open-lab-btn");
+  if (runBtn) runBtn.disabled = !enabled;
+  if (openBtn) openBtn.disabled = !enabled;
+}
+
+function clearStudioResultBox(text) {
+  const out = document.getElementById("studio-result-box");
+  if (!out) return;
+  clearNode(out);
+  out.className = "result-empty";
+  out.textContent =
+    text ||
+    "Interpretation never executes queries automatically. Confirm a ready interpretation and click Run Validated Query.";
+  setBadge(document.getElementById("studio-result-badge"), "Not Executed", "badge-neutral");
+}
+
+function invalidateStudioInterpretation(placeholderMsg) {
+  state.studioInterpretToken += 1;
+  state.studioRunToken += 1;
+  state.studioQuery = null;
+  state.studioStatus = null;
+  setStudioActionButtonsEnabled(false);
+
+  setBadge(document.getElementById("studio-interp-badge"), "Awaiting Interpretation", "badge-neutral");
+  const banner = document.getElementById("studio-status-banner");
+  if (banner) {
+    banner.textContent = "";
+    banner.className = "banner is-hidden";
+  }
+  const guide = document.getElementById("studio-guidance-list");
+  if (guide) {
+    clearNode(guide);
+    guide.classList.add("is-hidden");
+  }
+  const grid = document.getElementById("studio-criteria-grid");
+  if (grid) {
+    clearNode(grid);
+    grid.appendChild(
+      el(
+        "p",
+        "muted",
+        placeholderMsg || "Enter or select a research question and click Interpret Question to inspect validated criteria before running."
+      )
+    );
+  }
+  const details = document.getElementById("studio-json-details");
+  if (details) {
+    details.open = false;
+    details.classList.add("is-hidden");
+  }
+  const pre = document.getElementById("studio-json-preview");
+  if (pre) pre.textContent = "";
+  clearStudioResultBox();
+}
+
+function renderStudioInterpretation(apiResp) {
+  const d = apiResp.data || {};
+  const badge = document.getElementById("studio-interp-badge");
+  const banner = document.getElementById("studio-status-banner");
+  const guide = document.getElementById("studio-guidance-list");
+  const grid = document.getElementById("studio-criteria-grid");
+  const details = document.getElementById("studio-json-details");
+  const pre = document.getElementById("studio-json-preview");
+
+  clearNode(guide);
+  clearNode(grid);
+  details.open = false;
+  details.classList.add("is-hidden");
+  pre.textContent = "";
+
+  const status = d.status || "invalid";
+  state.studioStatus = status;
+
+  if (status === "ready" && apiResp.ok && d.query && typeof d.query === "object") {
+    state.studioQuery = d.query;
+    setBadge(badge, "Ready to Execute", "badge-ok");
+    banner.className = "banner banner-ok";
+    banner.textContent = d.explanation || d.message || "Validated deterministically. Confirm before executing.";
+    banner.classList.remove("is-hidden");
+    guide.classList.add("is-hidden");
+
+    for (const card of d.criteria || []) {
+      const box = el("div", "criteria-card");
+      box.appendChild(el("div", "criteria-domain", card.domain || "Criterion"));
+      box.appendChild(el("div", "criteria-label", card.label || ""));
+      if (card.detail) box.appendChild(el("div", "criteria-detail", card.detail));
+      grid.appendChild(box);
+    }
+
+    pre.textContent = JSON.stringify(d.query, null, 2);
+    details.classList.remove("is-hidden");
+    setStudioActionButtonsEnabled(true);
+    return;
+  }
+
+  state.studioQuery = null;
+  setStudioActionButtonsEnabled(false);
+
+  if (status === "needs_clarification") {
+    setBadge(badge, "Needs Clarification", "badge-warn");
+    banner.className = "banner banner-warn";
+  } else if (status === "unsupported") {
+    setBadge(badge, "Unsupported", "badge-warn");
+    banner.className = "banner banner-warn";
+  } else {
+    setBadge(badge, "Invalid", "badge-err");
+    banner.className = "banner banner-error";
+  }
+  banner.textContent = d.message || "The question could not be interpreted safely.";
+  banner.classList.remove("is-hidden");
+
+  if (Array.isArray(d.guidance) && d.guidance.length > 0) {
+    for (const tip of d.guidance) {
+      guide.appendChild(el("li", null, tip));
+    }
+    guide.classList.remove("is-hidden");
+  } else {
+    guide.classList.add("is-hidden");
+  }
+
+  grid.appendChild(
+    el(
+      "p",
+      "muted",
+      "No partial or executable query was generated. Adjust the wording above and re-interpret."
+    )
+  );
+}
+
+async function runStudioInterpret(ev) {
+  ev.preventDefault();
+  const btn = document.getElementById("studio-interpret-btn");
+  const textarea = document.getElementById("studio-question");
+  if (!btn || !textarea || btn.disabled) return;
+
+  const token = ++state.studioInterpretToken;
+  state.studioRunToken += 1;
+  state.studioQuery = null;
+  setStudioActionButtonsEnabled(false);
+  clearStudioResultBox("Awaiting confirmation of the newly interpreted query.");
+
+  const badge = document.getElementById("studio-interp-badge");
+  const banner = document.getElementById("studio-status-banner");
+  setBadge(badge, "Interpreting...", "badge-neutral");
+  banner.className = "banner banner-info";
+  banner.textContent = "Checking question against the local deterministic grammar...";
+  banner.classList.remove("is-hidden");
+
+  btn.disabled = true;
+  try {
+    const resp = await apiRequest("POST", "/api/research/interpret", { question: textarea.value });
+    if (token !== state.studioInterpretToken) return;
+    renderStudioInterpretation(resp);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function runStudioValidatedQuery() {
+  if (!state.studioQuery || state.studioStatus !== "ready" || state.studioRunning) return;
+  const runBtn = document.getElementById("studio-run-btn");
+  const badge = document.getElementById("studio-result-badge");
+  const out = document.getElementById("studio-result-box");
+  const token = ++state.studioRunToken;
+
+  state.studioRunning = true;
+  runBtn.disabled = true;
+  out.className = "";
+  setLoadingPanel(out, badge, "Executing validated query...");
+
+  try {
+    const resp = await apiRequest("POST", "/api/research/query", state.studioQuery);
+    if (token === state.studioRunToken) {
+      renderResearchResult(out, resp, badge);
+    }
+  } finally {
+    state.studioRunning = false;
+    runBtn.disabled = !(state.studioQuery && state.studioStatus === "ready");
+  }
+}
+
+function handoffStudioToResearchLab() {
+  if (!state.studioQuery || state.studioStatus !== "ready") return;
+  const handoffQuery = Object.assign({}, state.studioQuery);
+  switchView("research");
+  state.selectedPresetId = null;
+  state.isCustomDirty = true;
+  populateFormFromQuery(handoffQuery);
+  updatePresetSelectionUI();
+  clearResearchResult();
+  const modeBadge = document.getElementById("active-query-mode");
+  setBadge(modeBadge, "From Research Studio", "badge-accent");
+  const out = document.getElementById("research-result-box");
+  out.textContent = "Loaded exact validated criteria from Research Studio. Click Run Cohort Query to execute.";
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   renderSafetyLab();
+  renderStudioExamples();
+  updateStudioCharCount();
   syncDependentFields();
 
   document.querySelectorAll(".nav-btn").forEach((btn) => {
@@ -1200,6 +1464,25 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("reset-safety-btn").addEventListener("click", renderSafetyLab);
   document.getElementById("run-all-resilience-btn").addEventListener("click", runAllResilience);
   document.getElementById("reset-resilience-btn").addEventListener("click", resetResilienceResults);
+
+  document.getElementById("studio-form").addEventListener("submit", runStudioInterpret);
+  document.getElementById("studio-question").addEventListener("input", () => {
+    updateStudioCharCount();
+    invalidateStudioInterpretation("Question edited — click Interpret Question to validate the updated wording.");
+  });
+  document.getElementById("studio-clear-btn").addEventListener("click", () => {
+    const textarea = document.getElementById("studio-question");
+    textarea.value = "";
+    updateStudioCharCount();
+    invalidateStudioInterpretation();
+    textarea.focus();
+  });
+  document.getElementById("studio-run-btn").addEventListener("click", runStudioValidatedQuery);
+  document.getElementById("studio-open-lab-btn").addEventListener("click", handoffStudioToResearchLab);
+  document.getElementById("studio-edit-btn").addEventListener("click", () => {
+    const textarea = document.getElementById("studio-question");
+    textarea.focus();
+  });
 
   refreshAll();
 });

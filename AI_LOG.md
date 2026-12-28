@@ -268,7 +268,27 @@ All 13 diagnostics in `src/cohortiq/profiler.py` originated from the obsolete Du
 - **Browser QA limitation:** Automated Chrome inspection remains blocked (`DevToolsActivePort` missing). Restarted local server so new `/api/resilience/*` routes are live at `http://127.0.0.1:8000`.
 - **Uncommitted:** Awaiting human review before committing Phase 5.1.
 
+---
 
+## Phase 5.2: Intelligent Research Studio (2026-12-28)
 
+### Phase 5.1 Checkpoint & Reusability Boundary Tightening
+- Added explicit individual synthetic boundary assertions to `run_alternative_dataset_validation()` in `src/cohortiq/resilience/runner.py` and `tests/test_resilience.py` (`exact_eligible_set_matches_expected`, `age_exact_18_included`, `age_under_18_first_med_excluded`, `hba1c_exact_5_7_excluded`, `same_day_hba1c_excluded`, `multi_obs_and_dup_counted_once`, `missing_diagnosis_excluded`, `missing_medication_excluded`) using ephemeral pseudonym comparison without exposing any IDs/keys.
+- Verified `47/47` tests, `compileall`, `git diff --check`, `SECURITY_HITS: []`, mandatory = `66`, and current verification linkage, then committed Phase 5.1 cleanly on `main` at **`d8680bbb09bc014a264325d4179aec7a9bfc5b48`** (`d8680bb`) with message `feat: add isolated pipeline resilience lab and dataset reusability validation` (not pushed).
 
+### Implementation Summary (Deterministic Rule-Based — NOT Generative AI)
+- Created `src/cohortiq/research/interpreter.py` — a local, zero-dependency, deterministic rule-based interpreter translating a conservative allowlisted grammar into validated `CohortQuerySpec` dicts with four explicit outcomes (`ready`, `needs_clarification`, `unsupported`, `invalid`), zero DB access, zero auto-execution, and zero raw question echo.
+- Added `POST /api/research/interpret` in `src/cohortiq/api/routes.py` enforcing strict envelope (`{"question": str}`), allowlisted response fields, `assert_safe_research_output()`, Host/Origin/CSP/`no-store` protections, and safe logging.
+- Added **Research Studio** sidebar navigation entry immediately after *Research Lab* across existing approved static assets (`index.html`, `app.css`, `app.js` — zero new static files, zero `innerHTML`, zero inline scripts/styles, zero external URLs). Features: composer with char counter (`0 / 500`), deterministic-not-LLM scope & no-PII notices, 4 clickable suggested examples (populate only), criteria cards + expandable JSON preview (no raw SQL), explicit confirmation buttons (`Run Validated Query`, `Open in Research Lab`, `Edit Question`), stale-response token guards, invalidation on edit, reused `renderResearchResult()` suppression rendering, and structured clarification/unsupported/invalid banners.
+- Added `tests/test_interpreter.py` testing all interpreter rules completely isolated from SQLite plus live loopback HTTP integration tests.
+
+### Mistakes Caught & Fixed During Development
+- **Span-masking whitespace mismatch in temporal regexes:** Caught during design review that masking `metformin` before matching `TEMPORAL_AFTER_RE` / `TEMPORAL_BEFORE_RE` leaves multi-space gaps (`after their first           date`). Fixed regexes to match cleanly after medication masking.
+- **Disjunction check ordering (`test_interpreter.py` caught 2 failures):** `DISJUNCTION_RE` initially ran before `LAB_CLAUSE_RE`, causing `"greater than or equal to"` to trigger `UNSUPPORTED_DISJUNCTION`, and multi-diagnosis check ran before `DISJUNCTION_RE`, causing `"type 2 diabetes or prediabetes"` to report `MULTIPLE_DIAGNOSES`. Reordered checks so `LAB_CLAUSE_RE` executes before `DISJUNCTION_RE`, and `DISJUNCTION_RE` executes before `MULTIPLE_DIAGNOSES`/`MULTIPLE_MEDICATIONS`. Both failures resolved cleanly.
+- **Transient Windows `test_concurrent_requests_safe` timeout:** Seen once while `task-636` ran; passed on solo re-run (`54/54 OK`, `11.140 s`).
+
+### Browser QA Status & Uncommitted State
+- **Browser QA blocker:** Automated Chrome inspection remains unavailable because Chrome remote debugging is disabled (`DevToolsActivePort` missing). No browser results or screenshots fabricated.
+- **Server restarted:** Daemon server restarted on `http://127.0.0.1:8000` with Phase 5.2 `/api/research/interpret` and updated dashboard assets live.
+- **Uncommitted:** Phase 5.2 changes remain uncommitted in the working tree awaiting human review before committing or pushing.
 

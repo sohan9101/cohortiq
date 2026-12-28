@@ -38,6 +38,14 @@
           <span>Research Lab</span>
         </button>
 
+        <button type="button" class="nav-btn" data-view="studio">
+          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M4 4.5A1.5 1.5 0 0 1 5.5 3h9A1.5 1.5 0 0 1 16 4.5v7A1.5 1.5 0 0 1 14.5 13H9l-3.5 3v-3H5.5A1.5 1.5 0 0 1 4 11.5v-7Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M7 7h6M7 9.8h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+          <span>Research Studio</span>
+        </button>
+
         <button type="button" class="nav-btn" data-view="quality">
           <svg class="nav-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
             <ellipse cx="10" cy="5" rx="6.5" ry="2.5" stroke="currentColor" stroke-width="1.6"/>
@@ -270,6 +278,95 @@
                   <li>Cohorts below <strong>10 patients</strong> return a generic suppressed response whose body omits execution timing metadata.</li>
                   <li>Unrecognized custom codes are described generically to prevent echoing identifying strings.</li>
                   <li>Read-only SQLite execution using parameterized SQL only.</li>
+                </ul>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- RESEARCH STUDIO -->
+      <section class="view" id="view-studio" aria-labelledby="view-title">
+        <div class="banner banner-info">
+          <strong>Deterministic Rule-Based Interpreter (Not Generative AI):</strong> Research Studio uses a local, auditable terminology dictionary and conservative grammar rules — no LLMs, no external APIs, and no automatic query execution. <strong>Do not enter personal or patient-identifying information.</strong>
+        </div>
+
+        <div class="lab-layout">
+          <div class="lab-left">
+            <article class="card">
+              <div class="card-head">
+                <h2>Research Question Composer</h2>
+                <span class="badge badge-neutral" id="studio-char-count">0 / 500</span>
+              </div>
+              <form id="studio-form" class="query-form" novalidate>
+                <div class="field">
+                  <label for="studio-question">Describe your cohort question in plain clinical terminology</label>
+                  <textarea
+                    id="studio-question"
+                    class="studio-textarea"
+                    rows="4"
+                    maxlength="500"
+                    placeholder="e.g. How many patients have type 2 diabetes?"
+                    aria-describedby="studio-scope-note studio-char-count"
+                  ></textarea>
+                </div>
+                <p class="field-note" id="studio-scope-note">
+                  Supported scope: <strong>type 2 diabetes / T2D</strong> (SNOMED 44054006), <strong>metformin</strong>, <strong>HbA1c / A1c / glycated hemoglobin</strong> (LOINC 4548-4 in <code>%</code>), exact age at first medication initiation, comparisons (<code>&gt;</code>, <code>&gt;=</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>=</code>), and strictly after/before timing relative to first medication date. Ambiguous terms (like bare “diabetes”), negations, SQL, and patient-targeting requests are rejected.
+                </p>
+                <div class="action-row">
+                  <button type="submit" class="btn btn-primary" id="studio-interpret-btn">Interpret Question</button>
+                  <button type="button" class="btn btn-secondary" id="studio-clear-btn">Clear</button>
+                </div>
+              </form>
+
+              <div class="studio-examples-wrap">
+                <div class="safety-label">Suggested Questions (click to populate composer — never auto-runs)</div>
+                <div class="studio-examples" id="studio-examples"></div>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="card-head">
+                <h2>Interpreted Research Criteria</h2>
+                <span class="badge badge-neutral" id="studio-interp-badge">Awaiting Input</span>
+              </div>
+
+              <div id="studio-status-banner" class="banner is-hidden" role="status" aria-live="polite"></div>
+              <ul id="studio-guidance-list" class="bullet-list is-hidden"></ul>
+
+              <div id="studio-criteria-grid" class="criteria-grid">
+                <p class="muted">Enter or select a research question and click <strong>Interpret Question</strong> to inspect validated criteria before running.</p>
+              </div>
+
+              <details id="studio-json-details" class="studio-details is-hidden">
+                <summary>View Structured Query Preview (JSON — no raw SQL)</summary>
+                <pre id="studio-json-preview" class="code-block"></pre>
+              </details>
+
+              <div class="action-row studio-confirm-row">
+                <button type="button" class="btn btn-primary" id="studio-run-btn" disabled>Run Validated Query</button>
+                <button type="button" class="btn btn-secondary" id="studio-open-lab-btn" disabled>Open in Research Lab</button>
+                <button type="button" class="btn btn-secondary" id="studio-edit-btn">Edit Question</button>
+              </div>
+            </article>
+          </div>
+
+          <div class="lab-right">
+            <article class="card sticky-result">
+              <div class="card-head">
+                <h2>Validated Query Result</h2>
+                <span class="badge badge-neutral" id="studio-result-badge">Not Executed</span>
+              </div>
+              <div id="studio-result-box" class="result-empty" aria-live="polite">
+                Interpretation never executes queries automatically. Confirm a <strong>ready</strong> interpretation and click <strong>Run Validated Query</strong>.
+              </div>
+              <div class="policy-mini">
+                <h3>Studio Safeguards</h3>
+                <ul class="bullet-list">
+                  <li>Zero database access during interpretation (<code>POST /api/research/interpret</code>).</li>
+                  <li>Original question text is never echoed, logged, or persisted in responses.</li>
+                  <li>Editing the question immediately clears stale criteria and previous results.</li>
+                  <li>Execution reuses the privacy-guarded engine (k &ge; 10 suppression; suppressed bodies omit timing metadata).</li>
                 </ul>
               </div>
             </article>
@@ -603,6 +700,7 @@ python -m unittest discover -s tests -v</pre>
                 <tr><td><code>GET</code></td><td><code>/api/presets</code></td><td>Preset identifiers, titles, descriptions, and definitions (no cached counts).</td></tr>
                 <tr><td><code>POST</code></td><td><code>/api/research/preset</code></td><td>Execute a validated preset through the centralized privacy guard.</td></tr>
                 <tr><td><code>POST</code></td><td><code>/api/research/query</code></td><td>Execute a parameterized custom cohort query (no arbitrary SQL or PII filters).</td></tr>
+                <tr><td><code>POST</code></td><td><code>/api/research/interpret</code></td><td>Deterministically translate a supported clinical question into a validated query spec (zero DB access or auto-execution).</td></tr>
                 <tr><td><code>GET</code></td><td><code>/api/quality</code></td><td>Allowlisted ETL reconciliation, normalization, and quarantine summaries.</td></tr>
                 <tr><td><code>GET</code></td><td><code>/api/privacy</code></td><td>Privacy threshold, pseudonymization policy, threats, and mitigations.</td></tr>
                 <tr><td><code>GET</code></td><td><code>/api/verification</code></td><td>Run-linked independent verification summary with disclosure controls.</td></tr>

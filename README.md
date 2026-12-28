@@ -99,6 +99,7 @@ Local loopback-only (`127.0.0.1`) demonstration server built exclusively on Pyth
 | `GET` | `/api/presets` | Preset IDs, titles, descriptions, and query definitions (no cached counts) |
 | `POST` | `/api/research/preset` | Execute a named preset (`{"preset":"mandatory"}`) |
 | `POST` | `/api/research/query` | Execute a validated custom JSON cohort query |
+| `POST` | `/api/research/interpret` | Deterministically translate a supported clinical question into a validated query spec (zero DB access or auto-execution) |
 | `GET` | `/api/quality` | Allowlisted ETL reconciliation, normalization, and quarantine summaries |
 | `GET` | `/api/privacy` | Threshold, pseudonymization, differencing risk, and limitations |
 | `GET` | `/api/verification` | Independent verification summary (run-linkage check & suppression) |
@@ -130,6 +131,21 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/research/query -Co
 - **Query validation & SQL safety:** Only allowlisted operators (`>`, `>=`, `<`, `<=`, `=`), validated finite thresholds, medication requirement for age/temporal filters, 100% bound `?` parameters, read-only SQLite connection (`mode=ro`), and explicit rejection of individual-targeting/raw-SQL keys.
 - **Minimum cohort threshold (`k >= 10`) & differencing risk:** Counts `0..9` return an identical generic suppressed response (`status="suppressed"`, `count=null`). Threshold suppression alone does **not** guarantee anonymity — repeated overlapping queries can enable **differencing attacks** by subtraction. Future mitigations include query-history auditing, complementary suppression, minimum cohort-overlap controls, and differential-privacy budgets.
 
+
+## Phase 5.2 Intelligent Research Studio (Deterministic, Not Generative AI)
+
+Research Studio (`src/cohortiq/research/interpreter.py`, `POST /api/research/interpret`, sidebar view **Research Studio** immediately after *Research Lab*) provides a **deterministic, rule-based** clinical question interpreter. It does **not** use generative AI, LLMs, external APIs, or network requests.
+
+- **Data flow:** Plain-text question (≤ 500 chars) → `POST /api/research/interpret` (zero DB access, zero automatic execution, no raw input echo or logging) → validated `CohortQuerySpec` preview + criteria cards → explicit user confirmation via **Run Validated Query** (`POST /api/research/query`) or **Open in Research Lab** handoff.
+- **Allowlisted terminology:**
+  - Diagnoses: `type 2 diabetes` / `type ii diabetes` / `T2D` / `T2DM` → SNOMED `44054006`; `prediabetes` → `15777000`; `diabetic renal disease` → `127013003`; `hyperglycemia` → `80394007`. Bare `"diabetes"` is never assumed to mean type 2 diabetes (`needs_clarification`).
+  - Medications: `metformin` → normalized `is_metformin = 1` (including validated combination products), plus existing approved generics (`lisinopril`, `simvastatin`, `amlodipine`, `hydrochlorothiazide`).
+  - Observations: `HbA1c` / `A1c` / `glycated hemoglobin` / `hemoglobin A1c` → LOINC `4548-4` requiring explicit `%` / `percent` unit when a numeric threshold is supplied.
+  - Age & timing: `adult` / `aged >= 18` / `18 or over` strictly at earliest medication `START` date (March 1 leap-day policy); strictly `after` / `before` relative to earliest medication `START` date.
+  - Operators: `>`, `>=`, `<`, `<=`, `=` (and approved word/Unicode equivalents).
+- **Explicit outcomes:** `ready` (entire question parsed & validated through `CohortQuerySpec.from_dict()`), `needs_clarification` (ambiguous or incomplete criteria, no partial query), `unsupported` (negation, disjunction, causal claims, non-count aggregations, unsupported diagnoses/labs/units/age semantics/windows, or unrecognized residual clauses), and `invalid` (SQL-like input, patient targeting/exports, non-finite numbers, empty/oversized/control-char inputs).
+- **Privacy & security:** Zero DB reads during interpretation, original questions never echoed or persisted, predefined clarification messages only, strict JSON envelope (`{"question": "..."}`), exact same-origin enforcement, CSP-clean rendering (zero `innerHTML`, inline scripts/styles, or external URLs), and canonical `k >= 10` suppression preserved on execution.
+- **Known limitations:** Conservative fixed grammar; cannot combine multiple diagnoses/medications/lab thresholds, negations, disjunctions, bounded time windows, or non-HbA1c lab synonyms; does not claim arbitrary natural-language understanding.
 
 ## Privacy & Data Governance Notice
 
