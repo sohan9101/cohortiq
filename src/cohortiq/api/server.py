@@ -29,6 +29,9 @@ class CohortIQHTTPServer(ThreadingHTTPServer):
 
     allow_reuse_address = True
     daemon_threads = True
+    # Increase listen backlog above the inherited default of 5 to avoid
+    # intermittent loopback TCP connection drops under concurrent local requests.
+    request_queue_size = 64
 
     def __init__(
         self,
