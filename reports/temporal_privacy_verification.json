@@ -1,0 +1,137 @@
+{
+  "verification": "temporal_privacy_verification",
+  "status": "verified",
+  "algorithm_version": "temporal-shift-hmac-sha256-v1",
+  "privacy_threshold": 10,
+  "key_source": "local_key_file",
+  "date_field_inventory": {
+    "patients": [
+      "BIRTHDATE",
+      "DEATHDATE"
+    ],
+    "conditions": [
+      "START",
+      "STOP"
+    ],
+    "medications": [
+      "START",
+      "STOP"
+    ],
+    "observations": [
+      "DATE"
+    ]
+  },
+  "transformation": {
+    "algorithm_version": "temporal-shift-hmac-sha256-v1",
+    "max_offset_days": 365,
+    "source_dataset_count": 4,
+    "patients_processed": 3539,
+    "patients_assigned_nonzero_offset": 3539,
+    "patients_with_zero_offset": 0,
+    "patients_offset_consistent": 3539,
+    "valid_dates_shifted_total": 2265829,
+    "blank_dates_preserved_total": 35826,
+    "invalid_dates_preserved_total": 0,
+    "by_file": {
+      "patients": {
+        "filename": "patients.csv",
+        "date_columns": [
+          "BIRTHDATE",
+          "DEATHDATE"
+        ],
+        "rows_processed": 3539,
+        "valid_dates_shifted": 5078,
+        "blank_dates_preserved": 2000,
+        "invalid_dates_preserved": 0,
+        "start_stop_pairs_checked": 0,
+        "start_stop_order_violations": 0
+      },
+      "conditions": {
+        "filename": "conditions.csv",
+        "date_columns": [
+          "START",
+          "STOP"
+        ],
+        "rows_processed": 35874,
+        "valid_dates_shifted": 49741,
+        "blank_dates_preserved": 22007,
+        "invalid_dates_preserved": 0,
+        "start_stop_pairs_checked": 13867,
+        "start_stop_order_violations": 0
+      },
+      "medications": {
+        "filename": "medications.csv",
+        "date_columns": [
+          "START",
+          "STOP"
+        ],
+        "rows_processed": 371210,
+        "valid_dates_shifted": 730601,
+        "blank_dates_preserved": 11819,
+        "invalid_dates_preserved": 0,
+        "start_stop_pairs_checked": 359391,
+        "start_stop_order_violations": 0
+      },
+      "observations": {
+        "filename": "observations.csv",
+        "date_columns": [
+          "DATE"
+        ],
+        "rows_processed": 1480409,
+        "valid_dates_shifted": 1480409,
+        "blank_dates_preserved": 0,
+        "invalid_dates_preserved": 0,
+        "start_stop_pairs_checked": 0,
+        "start_stop_order_violations": 0
+      }
+    },
+    "date_consistency_verified": true,
+    "age_eligibility_preservation": {
+      "policy": "Exact calendar age >= 18 at earliest valid metformin START (March 1 leap-day rule)",
+      "scope_note": "Validated specifically for the mandatory age >= 18 criterion; does not imply every arbitrary age threshold is invariant across leap years.",
+      "patients_with_age_constraint": 215,
+      "preserved_count": 215,
+      "violations": 0,
+      "verified": true
+    },
+    "temporal_relationship_preservation": {
+      "metformin_patients_checked": 215,
+      "metformin_first_date_violations": 0,
+      "hba1c_temporal_pairs_checked": 9618,
+      "hba1c_temporal_order_violations": 0,
+      "start_stop_order_violations": 0,
+      "verified": true
+    }
+  },
+  "shifted_etl_reconciled": true,
+  "mandatory_query": {
+    "original": {
+      "status": "released",
+      "count": 66
+    },
+    "shifted": {
+      "status": "released",
+      "count": 66
+    },
+    "shifted_independent_raw_csv": {
+      "status": "released",
+      "count": 66
+    }
+  },
+  "agreement": {
+    "original_vs_shifted_sets_agree": true,
+    "shifted_sql_vs_independent_raw_agree": true
+  },
+  "original_warehouse_preserved": true,
+  "temp_artifacts_cleaned": true,
+  "disk_check": {
+    "free_gb_at_start": 34.43,
+    "sufficient": true
+  },
+  "elapsed_seconds": 167.4,
+  "limitations": [
+    "Date shifting preserves intervals, demographics, and clinical event sequences and is NOT complete anonymization.",
+    "Age-eligibility preservation is validated specifically for the mandatory age >= 18 criterion; arbitrary thresholds may vary near leap-year birthdays.",
+    "Temporary shifted CSV files are removed via ordinary filesystem deletion, not guaranteed forensic erasure."
+  ]
+}
